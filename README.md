@@ -11,14 +11,13 @@ docker compose up -d
 
 ## Single application database
 
-There is ONE application database. By default it is a logical database (`appdb`) on the shared Postgres container. To switch to a managed cloud database, set `DBHUB_DSN` (and the Redash datasource) to your cloud connection string — no compose changes needed.
+There is ONE application database config: `~/.hermes/mcp/dbhub/dbhub.toml`. By default it points to `appdb` on the shared Postgres. To switch to a managed cloud database, edit that file (or replace it) with your cloud connection string. If the config is missing or empty, DBHub will not start — there is no fallback.
 
 Switch to cloud:
 ```bash
-echo "postgres://user:pass@host:5432/dbname?sslmode=require" > ~/.hermes/mcp/dbhub/dsn
-# update Redash datasource via provision script (admin key required)
+# Edit ~/.hermes/mcp/dbhub/dbhub.toml — replace the source block with your cloud DSN
 ```
-Switch back to local: delete the dsn file (or empty it).
+Switch back to local: restore the original toml (or re-run from repo's example).
 
 ## Services
 
