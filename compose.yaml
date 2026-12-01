@@ -28,6 +28,9 @@ services:
       POSTGRES_DB: redash
     volumes:
       - redash_postgres_data:/var/lib/postgresql/data
+      - ./postgres/init-appdb.sql:/docker-entrypoint-initdb.d/init-appdb.sql:ro
+    ports:
+      - "127.0.0.1:5433:5432"
     networks: [obs]
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U redash -d redash"]
