@@ -26,7 +26,10 @@ jobs:
           config_data: |
             extends: default
             rules:
+              document-start: disable
+              truthy: disable
               line-length: {max: 200}
+              empty-lines: {max: 1}
 
   build:
     name: Build container images

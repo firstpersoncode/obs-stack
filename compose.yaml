@@ -49,6 +49,27 @@ services:
       timeout: 5s
       retries: 5
 
+  # ---------- Redash DB init (one-shot) ----------
+  redash-init:
+    image: redash/redash:26.9.0
+    container_name: redash-init
+    restart: "no"
+    command: create_db
+    depends_on:
+      redash-postgres:
+        condition: service_healthy
+      redash-redis:
+        condition: service_healthy
+    environment:
+      REDASH_HOST: http://localhost:5000
+      REDASH_LOG_LEVEL: INFO
+      REDASH_REDIS_URL: redis://redash-redis:6379/0
+      REDASH_DATABASE_URL: postgresql://redash:${REDASH_DB_PASSWORD}@redash-postgres:5432/redash
+      REDASH_SECRET_KEY: ${REDASH_SECRET_KEY}
+      REDASH_COOKIE_SECRET: ${REDASH_COOKIE_SECRET}
+      PYTHONUNBUFFERED: "1"
+    networks: [obs]
+
   # ---------- Redash server ----------
   redash-server:
     image: redash/redash:26.9.0
@@ -56,6 +77,8 @@ services:
     restart: unless-stopped
     command: server
     depends_on:
+      redash-init:
+        condition: service_completed_successfully
       redash-postgres:
         condition: service_healthy
       redash-redis:
@@ -80,6 +103,8 @@ services:
     restart: unless-stopped
     command: worker
     depends_on:
+      redash-init:
+        condition: service_completed_successfully
       redash-postgres:
         condition: service_healthy
       redash-redis:
@@ -210,4 +235,3 @@ services:
     networks: [obs]
     depends_on:
       - loki
-
