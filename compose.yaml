@@ -2,7 +2,7 @@
 # Target: macOS via OrbStack Docker. All services bound to loopback.
 # Pinned versions; do not use latest.
 
-name: hermes-observability
+name: obs-stack
 
 networks:
   obs:
