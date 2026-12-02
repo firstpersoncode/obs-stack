@@ -11,7 +11,7 @@ docker compose up -d
 
 ## Application gateway (nginx)
 
-Nginx runs as the app gateway on port 8080 (loopback). It routes traffic to backend services:
+Nginx runs as the app gateway on port 80 (loopback). It routes traffic to backend services:
 
 | Path | Backend |
 | --- | --- |
@@ -47,7 +47,7 @@ Single Redis instance for caching and queues. Port 6380 (loopback). Config: `dat
 | Prometheus | 127.0.0.1:9090 | Metrics |
 | Loki | 127.0.0.1:3100 | Logs |
 | Alloy | 127.0.0.1:12345 | Telemetry collector |
-| Nginx | 127.0.0.1:8080 | App gateway |
+| Nginx | 127.0.0.1:80 | App gateway |
 
 ## CloudBeaver (database UI)
 
