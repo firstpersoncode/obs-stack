@@ -63,13 +63,15 @@ services:
     image: dbeaver/cloudbeaver:24.3.0
     container_name: cloudbeaver
     restart: unless-stopped
+    environment:
+      CLOUDBEAVER_ROOT_URI: /cloudbeaver/
     volumes:
       - cloudbeaver_data:/opt/cloudbeaver/workspace
-      - ./database/cloud-beaver/cloudbeaver.conf:/opt/cloudbeaver/conf/cloudbeaver.conf:ro
-      - ./database/cloud-beaver/initial-data-sources.conf:/opt/cloudbeaver/conf/initial-data-sources.conf:ro
+      - ./apps/cloud-beaver/cloudbeaver.conf:/opt/cloudbeaver/conf/cloudbeaver.conf:ro
+      - ./apps/cloud-beaver/initial-data-sources.conf:/opt/cloudbeaver/conf/initial-data-sources.conf:ro
     networks: [obs]
     healthcheck:
-      test: ["CMD-SHELL", "wget -qO- http://localhost:8978/ || exit 1"]
+      test: ["CMD-SHELL", "wget -qO- http://localhost:8978/cloudbeaver/ || exit 1"]
       interval: 15s
       timeout: 5s
       retries: 10
@@ -92,6 +94,7 @@ services:
       REDASH_DATABASE_URL: postgresql://redash:${REDASH_DB_PASSWORD}@redash-postgres:5432/redash
       REDASH_SECRET_KEY: ${REDASH_SECRET_KEY}
       REDASH_COOKIE_SECRET: ${REDASH_COOKIE_SECRET}
+      REDASH_PROXIES_COUNT: 1
       PYTHONUNBUFFERED: "1"
     networks: [obs]
 
@@ -111,12 +114,14 @@ services:
     ports:
       - "127.0.0.1:5000:5000"
     environment:
-      REDASH_HOST: http://localhost:5000
+      REDASH_HOST: http://127.0.0.1/redash
+      SCRIPT_NAME: /redash
       REDASH_LOG_LEVEL: INFO
       REDASH_REDIS_URL: redis://redis:6379/0
       REDASH_DATABASE_URL: postgresql://redash:${REDASH_DB_PASSWORD}@redash-postgres:5432/redash
       REDASH_SECRET_KEY: ${REDASH_SECRET_KEY}
       REDASH_COOKIE_SECRET: ${REDASH_COOKIE_SECRET}
+      REDASH_PROXIES_COUNT: 1
       REDASH_RATELIMIT_ENABLED: "false"
       PYTHONUNBUFFERED: "1"
     networks: [obs]
@@ -141,6 +146,7 @@ services:
       REDASH_DATABASE_URL: postgresql://redash:${REDASH_DB_PASSWORD}@redash-postgres:5432/redash
       REDASH_SECRET_KEY: ${REDASH_SECRET_KEY}
       REDASH_COOKIE_SECRET: ${REDASH_COOKIE_SECRET}
+      REDASH_PROXIES_COUNT: 1
       QUEUES: "queries,scheduled_queries,celery"
       WORKERS_COUNT: "2"
       PYTHONUNBUFFERED: "1"
@@ -164,6 +170,7 @@ services:
       REDASH_DATABASE_URL: postgresql://redash:${REDASH_DB_PASSWORD}@redash-postgres:5432/redash
       REDASH_SECRET_KEY: ${REDASH_SECRET_KEY}
       REDASH_COOKIE_SECRET: ${REDASH_COOKIE_SECRET}
+      REDASH_PROXIES_COUNT: 1
       PYTHONUNBUFFERED: "1"
     networks: [obs]
 
@@ -178,7 +185,8 @@ services:
       GF_SECURITY_ADMIN_USER: ${GRAFANA_ADMIN_USER}
       GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD}
       GF_USERS_ALLOW_SIGN_UP: "false"
-      GF_SERVER_ROOT_URL: http://localhost:3000
+      GF_SERVER_ROOT_URL: http://127.0.0.1/grafana/
+      GF_SERVER_SERVE_FROM_SUB_PATH: "true"
     volumes:
       - grafana_data:/var/lib/grafana
       - ./observer/grafana/provisioning:/etc/grafana/provisioning:ro
@@ -199,6 +207,8 @@ services:
       - "--storage.tsdb.path=/prometheus"
       - "--storage.tsdb.retention.time=7d"
       - "--web.listen-address=0.0.0.0:9090"
+      - "--web.route-prefix=/prometheus"
+      - "--web.external-url=http://127.0.0.1/prometheus/"
     ports:
       - "127.0.0.1:9090:9090"
     volumes:
@@ -267,7 +277,7 @@ services:
     container_name: nginx-gateway
     restart: unless-stopped
     ports:
-      - "127.0.0.1:8080:80"
+      - "127.0.0.1:80:80"
     volumes:
       - ./apps/nginx/nginx.conf:/etc/nginx/nginx.conf:ro
     networks: [obs]

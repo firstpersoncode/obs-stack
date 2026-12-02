@@ -51,7 +51,7 @@ Single Redis instance for caching and queues. Port 6380 (loopback). Config: `dat
 
 ## CloudBeaver (database UI)
 
-Self-hosted database UI, accessible only via Nginx at `/cloudbeaver/`. No direct host port. Config/data: `database/cloud-beaver/`. First-run requires admin setup wizard.
+Self-hosted database UI, accessible only via Nginx at `/cloudbeaver/`. No direct host port. Config/data: `apps/cloud-beaver/`. First-run requires admin setup wizard.
 
 ## MCP integrations
 
@@ -64,5 +64,5 @@ REDASH_URL=... REDASH_API_KEY=<admin key> \
   REDASH_DATASOURCE_NAME=appdb REDASH_DATASOURCE_TYPE=pg \
   REDASH_DS_HOST=redash-postgres REDASH_DS_PORT=5432 REDASH_DS_DB=appdb \
   REDASH_DS_USER=app_ro REDASH_DS_PASSWORD=change_me \
-  bash database/redash/provision-redash-datasource.sh
+  bash apps/redash/provision-redash-datasource.sh
 ```
