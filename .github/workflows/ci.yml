@@ -84,7 +84,7 @@ jobs:
 
       - name: Verify Redash
         run: |
-          curl -sf http://127.0.0.1:5000/ -o /dev/null && echo "Redash OK" || echo "Redash not ready"
+          curl -sf http://127.0.0.1:5000/redash/ -o /dev/null && echo "Redash OK" || echo "Redash not ready"
 
       - name: Verify Grafana
         run: |
@@ -92,7 +92,7 @@ jobs:
 
       - name: Verify Prometheus
         run: |
-          curl -sf http://127.0.0.1:9090/-/healthy && echo "Prometheus OK"
+          curl -sf http://127.0.0.1:9090/prometheus/-/healthy && echo "Prometheus OK"
 
       - name: Verify Loki
         run: |
@@ -100,11 +100,11 @@ jobs:
 
       - name: Verify Nginx gateway
         run: |
-          curl -sf http://127.0.0.1:8080/health && echo "Nginx OK"
+          curl -sf http://127.0.0.1/health && echo "Nginx OK"
 
       - name: Verify CloudBeaver
         run: |
-          curl -sf http://127.0.0.1:8080/cloudbeaver/ -o /dev/null && echo "CloudBeaver OK"
+          curl -sf http://127.0.0.1/cloudbeaver/ -o /dev/null && echo "CloudBeaver OK"
 
       - name: Tear down
         if: always()
