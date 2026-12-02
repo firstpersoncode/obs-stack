@@ -9,6 +9,19 @@ cp .env.example .env   # edit secrets
 docker compose up -d
 ```
 
+## Application gateway (nginx)
+
+Nginx runs as the app gateway on port 8080 (loopback). It routes traffic to backend services:
+
+| Path | Backend |
+| --- | --- |
+| `/health` | Gateway health check |
+| `/grafana/` | Grafana (port 3000) |
+| `/redash/` | Redash (port 5000) |
+| `/prometheus/` | Prometheus (port 9090) |
+
+Config: `apps/nginx/nginx.conf`. Add new upstreams and location blocks for application backends as they are deployed.
+
 ## Single application database
 
 There is ONE application database config: `~/.hermes/mcp/dbhub/dbhub.toml`. By default it points to `appdb` on the shared Postgres. To switch to a managed cloud database, edit that file (or replace it) with your cloud connection string. If the config is missing or empty, DBHub will not start — there is no fallback.
