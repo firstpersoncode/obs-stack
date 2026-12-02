@@ -27,9 +27,10 @@ services:
       POSTGRES_USER: redash
       POSTGRES_PASSWORD: ${REDASH_DB_PASSWORD}
       POSTGRES_DB: redash
+      APP_DB_PASSWORD: ${APP_DB_PASSWORD:-change_me}
     volumes:
       - redash_postgres_data:/var/lib/postgresql/data
-      - ./database/postgres/init-appdb.sql:/docker-entrypoint-initdb.d/init-appdb.sql:ro
+      - ./database/postgres/init-appdb.sh:/docker-entrypoint-initdb.d/init-appdb.sh:ro
     ports:
       - "127.0.0.1:5433:5432"
     networks: [obs]
@@ -64,6 +65,8 @@ services:
     restart: unless-stopped
     volumes:
       - cloudbeaver_data:/opt/cloudbeaver/workspace
+      - ./database/cloud-beaver/cloudbeaver.conf:/opt/cloudbeaver/conf/cloudbeaver.conf:ro
+      - ./database/cloud-beaver/initial-data-sources.conf:/opt/cloudbeaver/conf/initial-data-sources.conf:ro
     networks: [obs]
     healthcheck:
       test: ["CMD-SHELL", "wget -qO- http://localhost:8978/ || exit 1"]
