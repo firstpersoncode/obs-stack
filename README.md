@@ -49,6 +49,10 @@ Single Redis instance for caching and queues. Port 6380 (loopback). Config: `dat
 | Alloy | 127.0.0.1:12345 | Telemetry collector |
 | Nginx | 127.0.0.1:8080 | App gateway |
 
+## CloudBeaver (database UI)
+
+Self-hosted database UI, accessible only via Nginx at `/cloudbeaver/`. No direct host port. Config/data: `database/cloud-beaver/`. First-run requires admin setup wizard.
+
 ## MCP integrations
 
 Registered in `~/.hermes/config.yaml`: `database` (DBHub), `redash` (redash-mcp), `grafana` (mcp-grafana). Shared skill: `data-observability`.

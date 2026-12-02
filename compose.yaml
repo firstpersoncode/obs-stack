@@ -15,6 +15,7 @@ volumes:
   loki_data:
   alloy_data:
   redis_data:
+  cloudbeaver_data:
 
 services:
   # ---------- Redash metadata DB ----------
@@ -56,6 +57,19 @@ services:
       timeout: 5s
       retries: 5
 
+  # ---------- CloudBeaver (database UI) ----------
+  cloudbeaver:
+    image: dbeaver/cloudbeaver:24.3.0
+    container_name: cloudbeaver
+    restart: unless-stopped
+    volumes:
+      - cloudbeaver_data:/opt/cloudbeaver/workspace
+    networks: [obs]
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://localhost:8978/ || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 10
 
   # ---------- Redash DB init (one-shot) ----------
   redash-init:

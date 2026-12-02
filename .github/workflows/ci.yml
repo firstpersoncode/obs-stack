@@ -38,7 +38,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        service: [redash-server, grafana, prometheus, loki, alloy, node-exporter, nginx]
+        service: [redash-server, grafana, prometheus, loki, alloy, node-exporter, nginx, cloudbeaver]
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -75,7 +75,7 @@ jobs:
               sleep 5; continue
             fi
             # check all services up
-            if [ "$(docker compose ps --services --filter status=running | wc -l)" -ge 9 ]; then
+            if [ "$(docker compose ps --services --filter status=running | wc -l)" -ge 10 ]; then
               echo "All services running"; break
             fi
             sleep 5
@@ -101,6 +101,10 @@ jobs:
       - name: Verify Nginx gateway
         run: |
           curl -sf http://127.0.0.1:8080/health && echo "Nginx OK"
+
+      - name: Verify CloudBeaver
+        run: |
+          curl -sf http://127.0.0.1:8080/cloudbeaver/ -o /dev/null && echo "CloudBeaver OK"
 
       - name: Tear down
         if: always()
