@@ -1,259 +1,358 @@
-# Repository Engineering Instructions
+# AGENTS.md
 
-## 1. Purpose
+Repository specific engineering instructions for `firstpersoncode/obs-stack`.
 
-This file defines repository level engineering instructions for AI coding agents and human contributors.
+This repository provisions a local development data and observability stack for Hermes agents. These instructions describe the architecture and operational constraints verified in the repository. For Hermes agent roles, collaboration, profile configuration, MCP authentication, and project workflow, follow `.hermes.md`. Notion remains the source of truth for approved project requirements and decisions.
 
-It describes how to inspect, understand, modify, test, and document this codebase.
+## 1. Project Purpose and Scope
 
-The Hermes multi-agent operating model is defined separately in `.hermes.md`.
+`obs-stack` is a Docker Compose based local development stack intended to give Hermes agents access to:
 
-## 2. Read Project Context Before Working
+- Application database inspection through DBHub.
+- Business analytics through Redash.
+- Infrastructure metrics and dashboards through Prometheus and Grafana.
+- Container log collection and querying through Grafana Alloy and Loki.
+- A browser based database administration interface through CloudBeaver.
+- A single local HTTP entry point through Nginx.
 
-Before performing repository engineering work:
+The checked in stack targets macOS with OrbStack Docker. Services are intended to bind to loopback on the host, not to be exposed publicly.
 
-1. Read this file.
-2. Read applicable nested `AGENTS.md` files for the directories involved.
-3. Consult the relevant Notion project documentation.
-4. Inspect the actual repository structure and implementation.
-5. Inspect the current Git state and relevant changes.
-6. Identify existing conventions, dependencies, and constraints.
-7. Confirm the task scope and acceptance criteria.
+This repository contains infrastructure configuration, service configuration, and provisioning scripts. It is not the source code for the Hermes agent, Redash, Grafana, DBHub, or the application whose data may be inspected.
 
-Do not assume that repository structure, commands, dependencies, or architectural decisions are known without inspecting the project.
+Do not expand this repository into a general production deployment or expose services publicly unless that is an explicitly approved project requirement documented in Notion.
 
-## 3. Project Knowledge and Documentation
+## 2. Verified Repository Structure
 
-Notion is the authoritative source for project requirements, specifications, architecture, engineering decisions, and project state.
+The following paths and responsibilities exist in the current repository:
 
-Before implementation:
+| Path | Responsibility |
+| --- | --- |
+| `compose.yaml` | Defines the Docker Compose services, networks, volumes, images, ports, health checks, and dependencies |
+| `.env.example` | Documents environment variables required by the Compose stack and agent MCP integrations |
+| `.gitignore` | Excludes local secrets, local data, logs, and generated dependencies |
+| `apps/nginx/nginx.conf` | Nginx reverse proxy and local application gateway |
+| `apps/cloud-beaver/cloudbeaver.conf` | CloudBeaver server and application configuration |
+| `apps/cloud-beaver/initial-data-sources.conf` | Initial read only AppDB connection for CloudBeaver |
+| `apps/redash/provision-redash-datasource.sh` | Idempotent Redash datasource provisioning script |
+| `database/postgres/init-appdb.sh` | First initialization of the local AppDB, sample tables/data, and read only database role |
+| `database/redis/redis.conf` | Redis persistence, memory, and runtime configuration |
+| `observer/prometheus/prometheus.yml` | Prometheus scrape configuration |
+| `observer/loki/loki-config.yaml` | Loki storage, schema, and retention configuration |
+| `observer/alloy/config.alloy` | Docker container log discovery and forwarding to Loki |
+| `observer/grafana/provisioning/datasources/datasources.yaml` | Grafana Prometheus and Loki datasource provisioning |
 
-- Locate the relevant project documentation.
-- Read applicable requirements and technical specifications.
-- Identify approved decisions and constraints.
-- Check for unresolved decisions and known limitations.
+Always inspect the current tree before relying on this list. Do not assume an undocumented path, dashboard, script, or service exists.
 
-When implementation changes an established project fact, update the relevant Notion documentation.
+## 3. Runtime Architecture
 
-Do not duplicate the complete project knowledge base in this file.
+### 3.1 Compose project
 
-This file should contain stable repository engineering instructions, not a second copy of project specifications.
+The Compose project is named `obs-stack` and uses one bridge network named `obs`.
 
-## 4. Repository Inspection
+Images are version pinned in `compose.yaml`. Do not replace pinned versions with `latest`. Any image upgrade must be deliberate, checked for compatibility, and documented with the reason and validation evidence.
 
-Before changing code:
+Persistent state is stored in named Docker volumes:
 
-- Inspect the relevant directories and files.
-- Identify application entry points.
-- Understand relevant modules and dependencies.
-- Trace existing behavior before modifying it.
-- Inspect related tests.
-- Check existing configuration and environment requirements.
-- Review relevant Git changes.
-- Identify generated files and files that should not be edited manually.
+- `redash_postgres_data`
+- `grafana_data`
+- `prometheus_data`
+- `loki_data`
+- `alloy_data`
+- `redis_data`
+- `cloudbeaver_data`
 
-Prefer understanding the existing design over introducing a replacement architecture.
+Do not delete, recreate, or migrate persistent volumes as a troubleshooting shortcut. Such actions can destroy user data. Explain the impact and obtain authorization before destructive operations.
 
-Do not assume that a file, module, endpoint, database table, or integration exists until verified.
+### 3.2 Services
 
-## 5. Engineering Principles
+| Compose service | Purpose | Host binding |
+| --- | --- | --- |
+| `redash-postgres` | Shared PostgreSQL instance containing the Redash metadata database and local `appdb` | `127.0.0.1:5433` |
+| `redis` | Redash cache and queue backend, also available for local application caching and queues | `127.0.0.1:6380` |
+| `cloudbeaver` | Browser based database UI | No direct host port, accessed through Nginx |
+| `redash-init` | One shot Redash database initialization | Internal only |
+| `redash-server` | Redash web application | `127.0.0.1:5000` |
+| `redash-worker` | Redash background query and task worker | Internal only |
+| `redash-scheduler` | Redash scheduled query scheduler | Internal only |
+| `grafana` | Dashboards and visualization | `127.0.0.1:3000` |
+| `prometheus` | Metrics collection and storage | `127.0.0.1:9090` |
+| `node-exporter` | Host metrics exporter | Internal only |
+| `loki` | Log aggregation and query backend | `127.0.0.1:3100` |
+| `alloy` | Discovers Docker containers and forwards their logs to Loki | `127.0.0.1:12345` |
+| `nginx` | Local HTTP gateway | `127.0.0.1:80` |
 
-### 5.1 Existing Conventions
+The Compose file currently publishes several service ports directly on loopback in addition to routing selected services through Nginx. Do not describe Nginx as the exclusive access path for every service. CloudBeaver is the exception with no direct host port.
 
-Follow established conventions in the repository.
+### 3.3 Request routing
 
-Do not introduce new frameworks, libraries, architectural patterns, or abstractions without a clear requirement and justification.
+Nginx is configured in `apps/nginx/nginx.conf` and listens on port 80.
 
-When an established convention is demonstrably problematic, explain the issue and propose a change rather than silently creating a competing convention.
+| Local path | Backend |
+| --- | --- |
+| `/health` | Nginx gateway health response |
+| `/grafana/` | Grafana |
+| `/redash/` | Redash |
+| `/prometheus/` | Prometheus |
+| `/cloudbeaver/` | CloudBeaver |
+| `/` | Gateway information response |
 
-### 5.2 Maintainability
+Preserve the configured subpaths and corresponding upstream application settings. In particular, Grafana is configured with `GF_SERVER_ROOT_URL` and `GF_SERVER_SERVE_FROM_SUB_PATH=true`; Prometheus uses a web route prefix and external URL; CloudBeaver has a root URI; and Redash uses `SCRIPT_NAME`, `REDASH_HOST`, and an Nginx redirect rule.
 
-Prefer:
+When troubleshooting a path or redirect issue, inspect both the upstream application's base path configuration and the matching Nginx location. Do not solve subpath problems by switching to subdomains or changing the public access model unless explicitly requested.
 
-- Clear boundaries and responsibilities.
-- Small, cohesive modules.
-- Explicit interfaces and contracts.
-- Consistent naming.
-- Predictable error handling.
-- Appropriate validation.
-- Readable and testable code.
-- Minimal unnecessary dependencies.
+### 3.4 PostgreSQL and database access
 
-Avoid:
+There is one PostgreSQL container, `redash-postgres`, with two logical databases:
 
-- Unnecessary abstraction.
-- Duplicate implementations.
-- Hidden side effects.
-- Unrelated refactoring.
-- Hardcoded secrets or environment specific values.
-- Dead code and unused dependencies.
-- Silent error suppression.
+- `redash`, used for Redash metadata.
+- `appdb`, the local application database initialized by `database/postgres/init-appdb.sh`.
 
-### 5.3 Security
+The initialization script creates sample `users` and `orders` tables and an `app_ro` login role with SELECT privileges on the initialized schema. The script is mounted into the PostgreSQL image's first initialization directory. PostgreSQL initialization scripts run when the data directory is first initialized, not on every container restart.
 
-Treat security as an engineering requirement.
+The CloudBeaver initial connection is named `AppDB (read-only)` and targets `appdb` using `app_ro`. Preserve its read only intent.
 
-- Never commit credentials, tokens, private keys, or secrets.
-- Do not expose sensitive values in logs or error messages.
-- Validate untrusted input at appropriate boundaries.
-- Apply authentication and authorization where required.
-- Follow least privilege.
-- Use secure defaults.
-- Consider data exposure, injection, access control, and dependency risks.
-- Do not weaken existing security controls to make tests pass.
+DBHub is not a service defined in `compose.yaml`. The README documents its Hermes MCP configuration outside this repository at `~/.hermes/mcp/dbhub/dbhub.toml`. The documented default target is `appdb` on the shared PostgreSQL instance. A managed database can be configured by changing that external DBHub configuration. Do not invent or add a DBHub container, repository config file, or fallback DSN without an approved requirement.
 
-### 5.4 Performance
+Do not grant write privileges to `app_ro`, use an administrative database account for routine agent inspection, or silently change the DBHub target. Treat changes to database roles, grants, initialization behavior, and connection targets as security sensitive.
 
-Avoid unnecessary performance complexity.
+### 3.5 Redis
 
-Consider:
+Redis is a single instance defined in `compose.yaml`, configured by `database/redis/redis.conf`.
 
-- Query efficiency.
-- Network requests.
-- Resource consumption.
-- Caching correctness.
-- Concurrency and synchronization.
-- Memory usage.
-- Rendering and interaction performance.
-- Expected workload and scaling requirements.
+Current configuration enables append only persistence, uses a 256 MB memory limit with `allkeys-lru`, and binds inside the container. The host port is published only on loopback. Redash uses Redis for its cache and queues. The same instance is available for local application caching and queue use.
 
-Measure or inspect evidence before claiming a performance improvement.
+Do not assume Redis databases, key prefixes, queue names, or application ownership that are not established by the actual configuration or project documentation. Do not flush keys or change persistence and eviction behavior without understanding the impact on Redash and other consumers.
 
-## 6. Implementation Workflow
+### 3.6 Metrics and logs
 
-For each assigned engineering task:
+Prometheus is configured by `observer/prometheus/prometheus.yml`. The current scrape jobs are:
 
-1. Read the task and its acceptance criteria.
-2. Read the relevant Notion specifications.
-3. Inspect the existing implementation.
-4. Identify the smallest coherent change that satisfies the requirement.
-5. Identify affected interfaces, modules, and dependencies.
-6. Implement the change following repository conventions.
-7. Add or update relevant tests.
-8. Run applicable validation.
-9. Inspect the final diff.
-10. Report the result and evidence.
-11. Update relevant Notion documentation when project knowledge has changed.
+- Prometheus itself.
+- Node Exporter at `node-exporter:9100`.
 
-Do not expand task scope without justification and authorization.
+Grafana provisions Prometheus and Loki datasources from `observer/grafana/provisioning/datasources/datasources.yaml`.
 
-If the implementation reveals a conflict with an approved requirement or architecture decision, stop the affected work and raise the conflict before proceeding with a materially different approach.
+Grafana Alloy uses Docker service discovery and the Docker socket to discover container logs, then forwards them to Loki at `http://loki:3100/loki/api/v1/push`.
 
-## 7. Testing and Verification
+Loki uses filesystem storage in its persistent volume, TSDB schema v13, and a configured retention period of 168 hours.
 
-Tests must provide evidence that the implementation satisfies its intended behavior.
+Do not claim that application metrics, traces, alert rules, dashboards, or additional scrape targets are configured unless the relevant files are present and verified. The current Alloy configuration is for container log collection; do not describe it as a complete distributed tracing pipeline.
 
-Use the testing tools and commands established by the repository.
+The Docker socket gives Alloy access to Docker daemon information and is security sensitive even when mounted read only. Do not broaden this mount or expose the Alloy HTTP endpoint beyond the intended local environment without an explicit security review.
 
-Before running tests:
+### 3.7 Redash
 
-- Inspect the project scripts and test configuration.
-- Identify the relevant test scope.
-- Understand any required services or environment variables.
+Redash runs as separate server, worker, scheduler, and one shot initialization services. It uses the shared PostgreSQL instance for metadata and Redis for caching and queues.
 
-When appropriate, validate:
+The repository includes `apps/redash/provision-redash-datasource.sh` for idempotent datasource creation through the Redash API. The script requires `REDASH_URL`, `REDASH_API_KEY`, `REDASH_DATASOURCE_NAME`, and `REDASH_DATASOURCE_TYPE`, plus datasource connection variables as applicable.
 
-- Unit behavior.
-- Integration behavior.
-- API contracts.
-- Data validation.
-- Error handling.
-- Authorization boundaries.
-- Regression scenarios.
-- Build and static analysis results.
+Do not print API keys or datasource passwords. Inspect the script before changing its API behavior, request payload, or idempotency logic.
 
-Do not claim tests passed unless they were actually executed and passed.
+## 4. Configuration and Secrets
 
-If tests cannot be executed, state why and identify what remains unverified.
+The local setup documented by the README is:
 
-Do not modify or remove tests merely to make an implementation appear successful.
+```bash
+cp .env.example .env
+```
 
-## 8. Git and Change Management
+Then edit `.env` with non placeholder values before starting the stack.
 
-Before modifying files:
+The checked in `.env.example` documents these groups:
 
-- Inspect the current branch.
-- Inspect the working tree.
+- Application database password: `APP_DB_PASSWORD`.
+- Redash metadata database password and application secrets: `REDASH_DB_PASSWORD`, `REDASH_SECRET_KEY`, `REDASH_COOKIE_SECRET`.
+- Grafana administrator credentials: `GRAFANA_ADMIN_USER`, `GRAFANA_ADMIN_PASSWORD`.
+- Redash MCP connection values: `REDASH_URL`, `REDASH_API_KEY`.
+- Grafana MCP connection values: `GRAFANA_URL`, `GRAFANA_SERVICE_ACCOUNT_TOKEN`.
+
+The real `.env` is ignored by Git. Never commit it, print its contents, paste secrets into Notion, or include credentials in logs, screenshots, task comments, or agent prompts.
+
+The README also documents external Hermes configuration for DBHub, Redash, and Grafana MCP servers. These Hermes configuration files and OAuth or token state are outside this repository. Do not confuse the existence of an environment variable in `.env.example` with proof that an MCP server is configured, authenticated, or connected in a Hermes profile.
+
+Do not replace real credentials with placeholders in an existing user environment. Do not rotate credentials, change authentication, or overwrite local configuration unless the task explicitly authorizes it.
+
+Important existing configuration behavior to preserve and verify when touching database initialization: `database/postgres/init-appdb.sh` currently has a fallback value for `APP_DB_PASSWORD`. Do not silently treat that fallback as a secure default. Any change to required environment validation or initialization semantics must account for existing persistent volumes and be documented.
+
+## 5. Local Development Workflow
+
+Use the repository's Compose file and documented setup. Do not invent a separate orchestration method.
+
+Initial setup:
+
+```bash
+cp .env.example .env
+```
+
+Edit `.env` and replace all placeholder secrets before starting services.
+
+Validate Compose configuration:
+
+```bash
+docker compose config
+```
+
+Start the stack:
+
+```bash
+docker compose up -d
+```
+
+Inspect service state:
+
+```bash
+docker compose ps
+```
+
+Inspect logs for a specific service:
+
+```bash
+docker compose logs --tail=100 <service>
+```
+
+Stop services without deleting persistent volumes:
+
+```bash
+docker compose down
+```
+
+Do not use `docker compose down -v` unless the user explicitly authorizes deletion of all project volumes and understands that it destroys persisted service data.
+
+For any additional command, first verify it against the installed tool, service image, repository scripts, or official documentation. Do not assume a command exists inside a minimal container image.
+
+## 6. Operational Verification
+
+Choose checks appropriate to the change. At minimum, validate Compose syntax for Compose changes:
+
+```bash
+docker compose config
+```
+
+After starting or changing services, inspect:
+
+```bash
+docker compose ps
+docker compose logs --tail=100 <affected-service>
+```
+
+The following host endpoints are configured by the current Compose and Nginx configuration:
+
+- `http://127.0.0.1/health`
+- `http://127.0.0.1/grafana/`
+- `http://127.0.0.1/redash/`
+- `http://127.0.0.1/prometheus/`
+- `http://127.0.0.1/cloudbeaver/`
+- `http://127.0.0.1:3000`, direct Grafana loopback port.
+- `http://127.0.0.1:5000`, direct Redash loopback port.
+- `http://127.0.0.1:9090`, direct Prometheus loopback port.
+
+A configured URL is not proof that the service is healthy. Verify actual HTTP responses and service health. Do not claim successful integration based only on a running container.
+
+For database changes, verify the intended database, role, and grants. For Redash datasource changes, verify the datasource through the Redash API or UI without exposing its credentials. For telemetry changes, verify that Prometheus targets are healthy and that logs arrive in Loki. For gateway changes, verify each affected subpath and redirects.
+
+Do not run destructive verification against persistent databases, Redis, or volumes.
+
+## 7. Change Specific Rules
+
+### Compose and service configuration
+
+- Keep service versions pinned.
+- Preserve the `obs` network unless a documented design change requires otherwise.
+- Preserve loopback host bindings. Never change a `127.0.0.1` binding to `0.0.0.0` without explicit authorization and a security review.
+- Preserve health checks and dependency conditions. Update them when service startup behavior changes.
+- Understand named volume implications before changing mounts or volume names.
+- Keep credentials in environment configuration or approved secret mechanisms, never in Compose literals.
+
+### Nginx and URL paths
+
+- Keep all configured application subpaths consistent with upstream settings.
+- Test both trailing slash and normalized paths where applicable.
+- Preserve forwarded headers and WebSocket upgrade behavior where required.
+- Do not add public listeners or subdomains as an unrequested workaround.
+
+### Database and Redis
+
+- Default agent database access is for inspection, not mutation.
+- Preserve read only access for `app_ro` and CloudBeaver's AppDB connection.
+- Do not run schema changes, data mutations, migrations, destructive SQL, Redis flushes, or queue purges unless explicitly authorized.
+- Account for the fact that PostgreSQL init scripts do not rerun against an already initialized data volume.
+
+### Telemetry and host access
+
+- Keep Prometheus scrape targets aligned with services that actually exist on the Compose network.
+- Keep Alloy log discovery and Loki endpoint configuration consistent.
+- Treat Docker socket access, host PID namespace, and host root filesystem mounts as privileged host integrations.
+- Do not add collection of application data, secrets, or personal information to logs or metrics.
+- Avoid high cardinality labels and unbounded log ingestion.
+
+### Provisioning scripts
+
+- Preserve idempotency where the script claims to be idempotent.
+- Validate required environment variables before making API calls.
+- Quote shell variables and use strict shell options for new Bash scripts.
+- Avoid echoing tokens, passwords, or full secret-bearing API responses.
+- Handle API errors explicitly; do not report success merely because a request returned a body.
+
+## 8. Security and Exposure Boundaries
+
+This is a local development stack, not a hardened public deployment.
+
+- Host published ports must remain bound to loopback unless an approved design explicitly changes this.
+- Never expose PostgreSQL, Redis, Grafana, Redash, Prometheus, Loki, Alloy, or CloudBeaver to an untrusted network as an incidental configuration change.
+- Keep database inspection credentials read only wherever possible.
+- Do not weaken authentication, disable access controls, or enable anonymous access as a troubleshooting shortcut.
+- Treat service account tokens, Redash API keys, database DSNs, passwords, and signing secrets as confidential.
+- Treat Docker socket access and host filesystem mounts as security sensitive.
+- Do not include real secrets in commits, Notion, logs, test fixtures, or generated documentation.
+- Do not use production credentials or production data for local testing unless explicitly approved and protected by the relevant data handling requirements.
+
+If a requested change would broaden network exposure, database write access, host access, or collection of sensitive data, stop and explain the security impact before implementing it.
+
+## 9. Testing and Documentation
+
+There is no verified application package manager, application build, or conventional unit test suite in the inspected repository. Do not invent `npm`, `pnpm`, `yarn`, Go, or application test commands.
+
+For infrastructure changes:
+
+1. Run `docker compose config` when Compose is available.
+2. Validate changed YAML, JSON, Alloy, Prometheus, Loki, Nginx, or shell configuration with the relevant installed validator where available.
+3. Start or reload only the affected services when safe and authorized.
+4. Inspect container health and logs.
+5. Verify affected routes, integrations, scrape targets, or log flow.
+6. Report any validation that could not be run.
+
+Update the README when user facing setup, service inventory, routes, environment variables, or operational procedures change. Update `.env.example` when required configuration changes, but never put real credentials there.
+
+Update relevant Notion documentation when an approved architecture, requirement, operational procedure, or project decision changes. Do not use this file as a replacement for detailed project documentation.
+
+## 10. Git Change Management
+
+Before editing:
+
+- Inspect the current branch and working tree when a local checkout is available.
+- Read the current versions of every affected file.
 - Preserve unrelated user changes.
-- Understand existing uncommitted modifications.
+- Check whether the target file or configuration is generated or mounted into a container.
 
-When making changes:
-
-- Keep changes focused on the assigned scope.
-- Avoid overwriting unrelated work.
-- Do not discard changes you did not create.
-- Do not rewrite Git history or force push unless explicitly authorized.
-- Do not commit or push unless the task or user authorizes it.
+Keep changes focused. Do not commit, push, rewrite history, or delete files unless the task or user explicitly authorizes it.
 
 Before reporting completion:
 
 - Review the complete diff.
-- Check for accidental files or generated artifacts.
-- Check for secrets and sensitive data.
-- Confirm that the changes correspond to the requested scope.
+- Check for secrets and accidental local state.
+- Confirm that Compose references and mounted paths still exist.
+- Confirm that documentation matches the implementation.
+- State exactly which validation commands were run and their results.
 
-## 9. Repository Commands and Environment
+## 11. Working With Uncertainty
 
-Do not invent development commands.
+The repository may evolve. The checked in files and running configuration are stronger evidence than assumptions or old descriptions.
 
-Discover the correct commands from the repository itself, including:
+When documentation conflicts with implementation:
 
-- `README` and contributor documentation.
-- Package manager manifests and lockfiles.
-- Build configuration.
-- Test configuration.
-- CI/CD workflows.
-- Container and infrastructure definitions.
-- Existing development scripts.
+1. Identify the exact conflict.
+2. Determine whether the implementation or documentation reflects the approved design by checking Notion and relevant project decisions.
+3. Do not silently change either side to make them appear consistent.
+4. Raise unresolved security, data loss, network exposure, or architecture decisions before proceeding.
 
-Use the package manager and runtime already established by the repository.
-
-Do not change dependency managers or lockfiles without a justified requirement.
-
-Do not assume that a local environment has every required service or secret configured.
-
-## 10. Infrastructure and Configuration
-
-Treat infrastructure, deployment, and environment configuration as production relevant code.
-
-Before changing them:
-
-- Inspect existing deployment architecture.
-- Read relevant Notion architecture documentation.
-- Understand environment boundaries.
-- Identify secrets and permissions.
-- Assess impact on existing deployments.
-- Validate configuration using available tooling.
-
-Do not introduce infrastructure changes outside the assigned scope.
-
-Do not expose credentials or copy production secrets into local configuration.
-
-## 11. Completion Report
-
-Every completed engineering task should report:
-
-- Summary of changes.
-- Important files or components changed.
-- Relevant design or implementation decisions.
-- Tests and validation actually performed.
-- Test results.
-- Known limitations or remaining risks.
-- Documentation updates.
-- Git references where applicable.
-
-Distinguish completed work from proposed follow-up work.
-
-A task is not complete merely because code changes have been made. Completion must be supported by the task's acceptance criteria and verification evidence.
-
-## 12. When Information Is Missing
-
-When repository or project information is missing:
-
-1. Search the repository and relevant Notion documentation.
-2. Inspect existing implementation and configuration.
-3. Identify what is known and what remains unknown.
-4. Ask for clarification when a missing decision materially affects correctness, security, or scope.
-5. Do not invent project conventions, commands, architecture, or requirements.
-
-The objective is to make changes that are consistent with the actual project, not an assumed version of it.
+Never claim that a service, endpoint, dashboard, datasource, MCP connection, authentication flow, or test exists or works unless it has been verified.
