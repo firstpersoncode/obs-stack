@@ -10,11 +10,11 @@ networks:
 
 volumes:
   redash_postgres_data:
-  redash_redis_data:
   grafana_data:
   prometheus_data:
   loki_data:
   alloy_data:
+  redis_data:
 
 services:
   # ---------- Redash metadata DB ----------
@@ -39,18 +39,23 @@ services:
       retries: 10
 
   # ---------- Redash cache/queue ----------
-  redash-redis:
+  redis:
     image: redis:7-alpine
-    container_name: redash-redis
+    container_name: redis
     restart: unless-stopped
+    command: ["redis-server", "/usr/local/etc/redis/redis.conf"]
+    ports:
+      - "127.0.0.1:6380:6379"
     volumes:
-      - redash_redis_data:/data
+      - redis_data:/data
+      - ./database/redis/redis.conf:/usr/local/etc/redis/redis.conf:ro
     networks: [obs]
     healthcheck:
       test: ["CMD", "redis-cli", "ping"]
       interval: 10s
       timeout: 5s
       retries: 5
+
 
   # ---------- Redash DB init (one-shot) ----------
   redash-init:
@@ -61,12 +66,12 @@ services:
     depends_on:
       redash-postgres:
         condition: service_healthy
-      redash-redis:
+      redis:
         condition: service_healthy
     environment:
       REDASH_HOST: http://localhost:5000
       REDASH_LOG_LEVEL: INFO
-      REDASH_REDIS_URL: redis://redash-redis:6379/0
+      REDASH_REDIS_URL: redis://redis:6379/0
       REDASH_DATABASE_URL: postgresql://redash:${REDASH_DB_PASSWORD}@redash-postgres:5432/redash
       REDASH_SECRET_KEY: ${REDASH_SECRET_KEY}
       REDASH_COOKIE_SECRET: ${REDASH_COOKIE_SECRET}
@@ -84,14 +89,14 @@ services:
         condition: service_completed_successfully
       redash-postgres:
         condition: service_healthy
-      redash-redis:
+      redis:
         condition: service_healthy
     ports:
       - "127.0.0.1:5000:5000"
     environment:
       REDASH_HOST: http://localhost:5000
       REDASH_LOG_LEVEL: INFO
-      REDASH_REDIS_URL: redis://redash-redis:6379/0
+      REDASH_REDIS_URL: redis://redis:6379/0
       REDASH_DATABASE_URL: postgresql://redash:${REDASH_DB_PASSWORD}@redash-postgres:5432/redash
       REDASH_SECRET_KEY: ${REDASH_SECRET_KEY}
       REDASH_COOKIE_SECRET: ${REDASH_COOKIE_SECRET}
@@ -110,12 +115,12 @@ services:
         condition: service_completed_successfully
       redash-postgres:
         condition: service_healthy
-      redash-redis:
+      redis:
         condition: service_healthy
     environment:
       REDASH_HOST: http://localhost:5000
       REDASH_LOG_LEVEL: INFO
-      REDASH_REDIS_URL: redis://redash-redis:6379/0
+      REDASH_REDIS_URL: redis://redis:6379/0
       REDASH_DATABASE_URL: postgresql://redash:${REDASH_DB_PASSWORD}@redash-postgres:5432/redash
       REDASH_SECRET_KEY: ${REDASH_SECRET_KEY}
       REDASH_COOKIE_SECRET: ${REDASH_COOKIE_SECRET}
@@ -133,12 +138,12 @@ services:
     depends_on:
       redash-postgres:
         condition: service_healthy
-      redash-redis:
+      redis:
         condition: service_healthy
     environment:
       REDASH_HOST: http://localhost:5000
       REDASH_LOG_LEVEL: INFO
-      REDASH_REDIS_URL: redis://redash-redis:6379/0
+      REDASH_REDIS_URL: redis://redis:6379/0
       REDASH_DATABASE_URL: postgresql://redash:${REDASH_DB_PASSWORD}@redash-postgres:5432/redash
       REDASH_SECRET_KEY: ${REDASH_SECRET_KEY}
       REDASH_COOKIE_SECRET: ${REDASH_COOKIE_SECRET}

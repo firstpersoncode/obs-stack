@@ -32,6 +32,10 @@ Switch to cloud:
 ```
 Switch back to local: restore the original toml (or re-run from repo's example).
 
+## Redis
+
+Single Redis instance for caching and queues. Port 6380 (loopback). Config: `database/redis/redis.conf`. Used by Redash and available for application caching/queues.
+
 ## Services
 
 | Service | Port | Purpose |
@@ -39,9 +43,11 @@ Switch back to local: restore the original toml (or re-run from repo's example).
 | Redash | 127.0.0.1:5000 | Business analytics |
 | Grafana | 127.0.0.1:3000 | Observability UI |
 | Postgres (app+metadata) | 127.0.0.1:5433 | Application + Redash metadata DB |
+| Redis | 127.0.0.1:6380 | Caching & queues |
 | Prometheus | 127.0.0.1:9090 | Metrics |
 | Loki | 127.0.0.1:3100 | Logs |
 | Alloy | 127.0.0.1:12345 | Telemetry collector |
+| Nginx | 127.0.0.1:8080 | App gateway |
 
 ## MCP integrations
 
