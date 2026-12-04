@@ -1,0 +1,456 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>obs-stack Service Portal</title>
+  <meta name="description" content="Local service portal for the obs-stack observability and data stack. Gateway reachability status only.">
+  <style>
+    :root {
+      --bg: #f5f7fb;
+      --surface: #ffffff;
+      --surface-alt: #eef3f8;
+      --text: #182230;
+      --muted: #516173;
+      --border: #d7e0ea;
+      --accent: #0b6bcb;
+      --accent-strong: #084f96;
+      --focus: #ffbf47;
+      --ok-bg: #e7f6ec;
+      --ok-text: #1d6b3a;
+      --bad-bg: #fdecea;
+      --bad-text: #9b2c2c;
+      --unknown-bg: #f1f3f5;
+      --unknown-text: #495057;
+      --shadow: 0 1px 2px rgba(16, 24, 40, 0.04), 0 8px 24px rgba(16, 24, 40, 0.04);
+      --radius: 12px;
+      --max-width: 1120px;
+    }
+    * { box-sizing: border-box; }
+    html { scroll-behavior: smooth; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      line-height: 1.5;
+      color: var(--text);
+      background: linear-gradient(180deg, #f8fbff 0%, var(--bg) 100%);
+    }
+    a { color: var(--accent-strong); }
+    a:hover { color: var(--accent); }
+    a:focus-visible, button:focus-visible {
+      outline: 3px solid var(--focus);
+      outline-offset: 2px;
+    }
+    .skip-link {
+      position: absolute;
+      left: -999px;
+      top: 0.5rem;
+      background: #fff;
+      color: #000;
+      padding: 0.5rem 0.75rem;
+      border: 2px solid var(--focus);
+      border-radius: 6px;
+      z-index: 1000;
+    }
+    .skip-link:focus { left: 0.5rem; }
+    .wrap {
+      width: min(calc(100% - 2rem), var(--max-width));
+      margin-inline: auto;
+    }
+    header {
+      padding: 2rem 0 1.25rem;
+      border-bottom: 1px solid var(--border);
+      background: rgba(255,255,255,0.7);
+      backdrop-filter: blur(4px);
+    }
+    .eyebrow {
+      margin: 0 0 0.25rem;
+      font-size: 0.85rem;
+      font-weight: 700;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+      color: var(--accent-strong);
+    }
+    h1 {
+      margin: 0;
+      font-size: clamp(1.75rem, 4vw, 2.5rem);
+      line-height: 1.2;
+    }
+    .lede {
+      margin: 0.75rem 0 0;
+      max-width: 70ch;
+      color: var(--muted);
+      font-size: 1rem;
+    }
+    main { padding: 1.5rem 0 3rem; }
+    section { margin-bottom: 1.5rem; }
+    .panel {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+      padding: 1.25rem;
+    }
+    h2 {
+      margin: 0 0 0.75rem;
+      font-size: 1.25rem;
+      line-height: 1.3;
+    }
+    h3 {
+      margin: 0 0 0.35rem;
+      font-size: 1.05rem;
+      line-height: 1.3;
+    }
+    p { margin: 0 0 0.75rem; }
+    p:last-child { margin-bottom: 0; }
+    .muted { color: var(--muted); }
+    .services-header {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.75rem 1rem;
+      align-items: flex-start;
+      justify-content: space-between;
+      margin-bottom: 1rem;
+    }
+    .services-header p { margin: 0; max-width: 72ch; }
+    .controls {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.5rem 0.75rem;
+      align-items: center;
+    }
+    .btn {
+      appearance: none;
+      border: 1px solid var(--accent-strong);
+      background: var(--accent-strong);
+      color: #fff;
+      font: inherit;
+      font-weight: 600;
+      padding: 0.55rem 0.9rem;
+      border-radius: 8px;
+      cursor: pointer;
+    }
+    .btn:hover { background: var(--accent); border-color: var(--accent); }
+    .btn:disabled { opacity: 0.65; cursor: progress; }
+    .status-note {
+      font-size: 0.9rem;
+      color: var(--muted);
+    }
+    .service-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+      gap: 1rem;
+      list-style: none;
+      padding: 0;
+      margin: 0;
+    }
+    .service-card {
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 1rem;
+      background: #fff;
+      display: flex;
+      flex-direction: column;
+      gap: 0.5rem;
+      min-height: 100%;
+    }
+    .service-card p { margin: 0; }
+    .service-name {
+      display: flex;
+      justify-content: space-between;
+      gap: 0.75rem;
+      align-items: flex-start;
+    }
+    .service-link {
+      font-weight: 600;
+      word-break: break-word;
+    }
+    .purpose { color: var(--muted); font-size: 0.95rem; flex-grow: 1; }
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.35rem;
+      padding: 0.2rem 0.55rem;
+      border-radius: 999px;
+      font-size: 0.8rem;
+      font-weight: 700;
+      white-space: nowrap;
+      border: 1px solid transparent;
+    }
+    .badge::before {
+      content: "";
+      width: 0.5rem;
+      height: 0.5rem;
+      border-radius: 50%;
+      background: currentColor;
+      flex: 0 0 auto;
+    }
+    .badge.unknown { background: var(--unknown-bg); color: var(--unknown-text); border-color: #dee2e6; }
+    .badge.reachable { background: var(--ok-bg); color: var(--ok-text); border-color: #cde7d6; }
+    .badge.unreachable { background: var(--bad-bg); color: var(--bad-text); border-color: #f2c6c2; }
+    .meta {
+      font-size: 0.85rem;
+      color: var(--muted);
+    }
+    .two-col {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+      gap: 1rem;
+    }
+    .checklist, .intent-list {
+      margin: 0;
+      padding-left: 1.25rem;
+    }
+    .checklist li, .intent-list li { margin-bottom: 0.45rem; }
+    .checklist li:last-child, .intent-list li:last-child { margin-bottom: 0; }
+    .callout {
+      background: var(--surface-alt);
+      border-left: 4px solid var(--accent);
+      padding: 0.75rem 1rem;
+      border-radius: 0 8px 8px 0;
+      color: var(--muted);
+      font-size: 0.95rem;
+    }
+    code {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
+      font-size: 0.92em;
+      background: #edf2f7;
+      padding: 0.1rem 0.3rem;
+      border-radius: 4px;
+      color: #1a365d;
+    }
+    footer {
+      padding: 0 0 2rem;
+      color: var(--muted);
+      font-size: 0.9rem;
+    }
+    @media (prefers-reduced-motion: reduce) {
+      html { scroll-behavior: auto; }
+      * { transition: none !important; }
+    }
+    @media (max-width: 640px) {
+      .panel { padding: 1rem; }
+      .controls { width: 100%; }
+      .btn { width: 100%; }
+    }
+  </style>
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to main content</a>
+  <header>
+    <div class="wrap">
+      <p class="eyebrow">Local Development Stack</p>
+      <h1>obs-stack Service Portal</h1>
+      <p class="lede">A static gateway entry point for the local obs-stack environment. Use it to find core services, understand their intent, and check whether gateway routes are reachable from this browser.</p>
+    </div>
+  </header>
+
+  <main id="main" class="wrap" tabindex="-1">
+    <section class="panel" aria-labelledby="services-heading">
+      <div class="services-header">
+        <div>
+          <h2 id="services-heading">Gateway-routed services</h2>
+          <p class="muted">Status reflects <strong>gateway reachability only</strong> (whether the route responded to a browser probe). It does <strong>not</strong> indicate service health, authentication state, or data readiness.</p>
+        </div>
+        <div class="controls">
+          <button type="button" class="btn" id="refresh-btn">Refresh status</button>
+          <span class="status-note" id="last-checked" aria-live="polite">Status not checked yet.</span>
+        </div>
+      </div>
+      <ul class="service-grid" id="service-grid" aria-label="Service list">
+        <!-- Rendered by script -->
+      </ul>
+      <p class="meta" style="margin-top:0.75rem;">Probes use client-side <code>fetch</code> with <code>mode: 'no-cors'</code>, <code>credentials: 'omit'</code>, and a 3s timeout. Status refreshes on load, manual refresh, and when the tab regains focus/visibility.</p>
+    </section>
+
+    <div class="two-col">
+      <section class="panel" aria-labelledby="identity-heading">
+        <h2 id="identity-heading">Project identity &amp; context</h2>
+        <p><strong>obs-stack</strong> is a local development data and observability stack for Hermes agents. It provides shared access to application database tooling, business analytics, metrics, and logs through Docker Compose services bound to loopback.</p>
+        <p class="muted">This portal is a static v1 page: no backend, no authentication, no live service inventory beyond the four gateway-routed services listed here.</p>
+        <div class="callout" role="note">
+          <strong>Scope note:</strong> Alloy UI is intentionally excluded from v1. This page does not expose secrets, Docker socket controls, or infrastructure management actions.
+        </div>
+      </section>
+
+      <section class="panel" aria-labelledby="getting-started-heading">
+        <h2 id="getting-started-heading">Getting started checks</h2>
+        <p class="muted">Display-only checklist for local setup awareness. This portal does not execute commands or inspect your machine.</p>
+        <ul class="checklist">
+          <li>Repository cloned and local environment file prepared from the example template.</li>
+          <li>Required local secrets/placeholders replaced with appropriate local development values.</li>
+          <li>Docker Compose stack started from the repository root.</li>
+          <li>Gateway responds on the local loopback gateway endpoint.</li>
+          <li>Target service route opens through the gateway path listed above.</li>
+        </ul>
+        <p class="meta">For commands and operational details, consult the repository README. Avoid hardcoding machine-specific paths; use your local checkout location.</p>
+      </section>
+    </div>
+
+    <div class="two-col">
+      <section class="panel" aria-labelledby="intent-heading">
+        <h2 id="intent-heading">Compact intent map</h2>
+        <ul class="intent-list">
+          <li><strong>Observe infrastructure:</strong> Grafana for dashboards/visualization, Prometheus for metrics and PromQL.</li>
+          <li><strong>Analyze business/data:</strong> Redash for SQL analytics, CloudBeaver for database inspection/admin UI.</li>
+          <li><strong>Enter through gateway:</strong> Use the gateway paths above rather than assuming direct service exposure.</li>
+          <li><strong>Treat status carefully:</strong> Reachable means the gateway route responded; unreachable/unknown requires normal troubleshooting outside this static page.</li>
+        </ul>
+      </section>
+
+      <section class="panel" aria-labelledby="docs-heading">
+        <h2 id="docs-heading">Documentation pointer</h2>
+        <p>Primary operational reference: <code>README.md</code> in the obs-stack repository root.</p>
+        <p class="muted">Use the README for setup, service inventory, gateway routing, environment variables, and provisioning workflows. Project requirements and decisions are maintained in Notion; this static portal only surfaces the v1 gateway service view.</p>
+        <p class="meta">Manifest: <a href="/services.json"><code>/services.json</code></a> (static metadata, no live status).</p>
+      </section>
+    </div>
+  </main>
+
+  <footer class="wrap">
+    <p>obs-stack Service Portal v1 &middot; Static page &middot; Gateway reachability status only.</p>
+  </footer>
+
+  <script>
+    (function () {
+      'use strict';
+
+      var SERVICES = [
+        {
+          id: 'grafana',
+          name: 'Grafana',
+          purpose: 'Dashboards, metrics visualization, and log exploration for the local observability stack.',
+          path: '/grafana/'
+        },
+        {
+          id: 'redash',
+          name: 'Redash',
+          purpose: 'Business analytics and SQL querying over connected data sources.',
+          path: '/redash/'
+        },
+        {
+          id: 'prometheus',
+          name: 'Prometheus',
+          purpose: 'Metrics collection, storage, and direct PromQL query interface.',
+          path: '/prometheus/'
+        },
+        {
+          id: 'cloudbeaver',
+          name: 'CloudBeaver',
+          purpose: 'Browser-based database administration UI for the local application database.',
+          path: '/cloudbeaver/'
+        }
+      ];
+
+      var STATUS = {
+        unknown: { label: 'Unknown', className: 'unknown' },
+        reachable: { label: 'Reachable', className: 'reachable' },
+        unreachable: { label: 'Unreachable', className: 'unreachable' }
+      };
+
+      var grid = document.getElementById('service-grid');
+      var refreshBtn = document.getElementById('refresh-btn');
+      var lastChecked = document.getElementById('last-checked');
+      var inFlight = false;
+
+      function escapeHtml(str) {
+        return String(str)
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;')
+          .replace(/'/g, '&#39;');
+      }
+
+      function renderServices() {
+        grid.innerHTML = SERVICES.map(function (svc) {
+          var nameId = 'name-' + svc.id;
+          var statusId = 'status-' + svc.id;
+          return '' +
+            '<li class="service-card" data-service-id="' + escapeHtml(svc.id) + '">' +
+              '<div class="service-name">' +
+                '<h3 id="' + nameId + '">' + escapeHtml(svc.name) + '</h3>' +
+                '<span class="badge unknown" id="' + statusId + '" role="status" aria-live="polite" aria-label="' + escapeHtml(svc.name) + ' gateway reachability: Unknown">Unknown</span>' +
+              '</div>' +
+              '<p class="purpose">' + escapeHtml(svc.purpose) + '</p>' +
+              '<p class="meta">Gateway path: <a class="service-link" href="' + escapeHtml(svc.path) + '" aria-describedby="' + nameId + '">' + escapeHtml(svc.path) + '</a></p>' +
+            '</li>';
+        }).join('');
+      }
+
+      function setStatus(service, state) {
+        var el = document.getElementById('status-' + service.id);
+        if (!el) return;
+        var info = STATUS[state] || STATUS.unknown;
+        el.className = 'badge ' + info.className;
+        el.textContent = info.label;
+        el.setAttribute('aria-label', service.name + ' gateway reachability: ' + info.label);
+      }
+
+      function probe(service) {
+        var controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
+        var timeoutId = setTimeout(function () {
+          if (controller) controller.abort();
+        }, 3000);
+
+        var options = {
+          method: 'GET',
+          mode: 'no-cors',
+          credentials: 'omit',
+          cache: 'no-store'
+        };
+        if (controller) options.signal = controller.signal;
+
+        return fetch(service.path, options).then(function () {
+          clearTimeout(timeoutId);
+          setStatus(service, 'reachable');
+        }).catch(function () {
+          clearTimeout(timeoutId);
+          setStatus(service, 'unreachable');
+        });
+      }
+
+      function refreshStatuses(reason) {
+        if (inFlight) return;
+        inFlight = true;
+        refreshBtn.disabled = true;
+        lastChecked.textContent = 'Checking gateway reachability…';
+
+        var checks = SERVICES.map(function (svc) {
+          setStatus(svc, 'unknown');
+          return probe(svc);
+        });
+
+        Promise.all(checks).then(function () {
+          var stamp = new Date();
+          var time = stamp.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+          var suffix = reason ? ' (' + reason + ')' : '';
+          lastChecked.textContent = 'Last checked: ' + time + suffix + '.';
+        }).finally(function () {
+          inFlight = false;
+          refreshBtn.disabled = false;
+        });
+      }
+
+      refreshBtn.addEventListener('click', function () {
+        refreshStatuses('manual refresh');
+      });
+
+      document.addEventListener('visibilitychange', function () {
+        if (document.visibilityState === 'visible') {
+          refreshStatuses('tab visible');
+        }
+      });
+
+      window.addEventListener('focus', function () {
+        if (document.visibilityState === 'visible') {
+          refreshStatuses('window focus');
+        }
+      });
+
+      renderServices();
+      refreshStatuses('page load');
+    })();
+  </script>
+</body>
+</html>

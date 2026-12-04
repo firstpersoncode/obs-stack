@@ -216,7 +216,7 @@ services:
       - prometheus_data:/prometheus
     networks: [obs]
     healthcheck:
-      test: ["CMD-SHELL", "wget -qO- http://localhost:9090/-/healthy || exit 1"]
+      test: ["CMD-SHELL", "wget -qO- http://localhost:9090/prometheus/-/healthy || exit 1"]
       interval: 15s
       timeout: 5s
       retries: 5
@@ -280,6 +280,7 @@ services:
       - "127.0.0.1:80:80"
     volumes:
       - ./apps/nginx/nginx.conf:/etc/nginx/nginx.conf:ro
+      - ./apps/portal:/usr/share/nginx/html/portal:ro
     networks: [obs]
     depends_on:
       - grafana

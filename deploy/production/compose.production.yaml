@@ -1,0 +1,155 @@
+# obs-stack production compose override (Phase A hardening)
+# ---------------------------------------------------------
+# Use WITH the base compose.yaml:
+#   docker compose --env-file /secure/path/.env.prod \
+#     -f compose.yaml -f deploy/production/compose.production.yaml up -d
+#
+# What this override does (Phase A):
+# - Removes direct host port publishes for internal services (no public/host exposure).
+# - Keeps services on the private Docker `obs` network only.
+# - Replaces the nginx gateway config with the TLS/auth production profile.
+# - Mounts TLS certs and htpasswd from operator-provided, non-Git paths.
+# - Binds the only public entrypoint to 80/443 (TLS termination + redirect).
+# - Disables Grafana anonymous/signup defaults explicitly and enforces secure cookies.
+#
+# What this override does NOT do:
+# - It does not create secrets or certificates.
+# - It does not rotate existing credentials in initialized volumes.
+# - It does not make Loki/Prometheus/Alloy public (they remain internal).
+#
+# Required env (set in the real env file, not committed):
+#   TLS_CERT_PATH, TLS_KEY_PATH, BASIC_AUTH_HTPASSWD_PATH
+# Optional:
+#   OBS_STACK_PUBLIC_HOST
+
+name: obs-stack
+
+services:
+  redash-postgres:
+    # Internal only. No host port publish in production.
+    ports: !reset []
+    environment:
+      # PRODUCTION: set APP_DB_PASSWORD explicitly via secret manager/env.
+      # The base compose default exists for local-dev ergonomics; do not rely on it.
+      APP_DB_PASSWORD: ${APP_DB_PASSWORD:?APP_DB_PASSWORD is required for production}
+
+  redis:
+    # Internal only. No host port publish in production.
+    ports: !reset []
+
+  cloudbeaver:
+    # Internal only; accessed through authenticated TLS gateway.
+    ports: !reset []
+    environment:
+      CLOUDBEAVER_ROOT_URI: /cloudbeaver/
+      # Hardened defaults (CloudBeaver also reads conf; keep explicit where supported).
+      CLOUDBEAVER_APP_ANONYMOUS_ACCESS_ENABLED: "false"
+      CLOUDBEAVER_APP_SUPPORTS_CUSTOM_CONNECTIONS: "false"
+      CLOUDBEAVER_APP_PUBLIC_CREDENTIALS_SAVE_ENABLED: "false"
+      CLOUDBEAVER_APP_GRANT_CONNECTIONS_ACCESS_TO_ANONYMOUS_TEAM: "false"
+
+  redash-server:
+    # Internal only; accessed through authenticated TLS gateway.
+    ports: !reset []
+    environment:
+      REDASH_HOST: https://${OBS_STACK_PUBLIC_HOST:?OBS_STACK_PUBLIC_HOST is required}
+      SCRIPT_NAME: /redash
+      REDASH_LOG_LEVEL: INFO
+      REDASH_REDIS_URL: redis://redis:6379/0
+      REDASH_DATABASE_URL: postgresql://redash:${REDASH_DB_PASSWORD:?REDASH_DB_PASSWORD is required}@redash-postgres:5432/redash
+      REDASH_SECRET_KEY: ${REDASH_SECRET_KEY:?REDASH_SECRET_KEY is required}
+      REDASH_COOKIE_SECRET: ${REDASH_COOKIE_SECRET:?REDASH_COOKIE_SECRET is required}
+      REDASH_PROXIES_COUNT: 1
+      REDASH_RATELIMIT_ENABLED: "true"
+      REDASH_ENFORCE_CSRF: "true"
+      REDASH_COOKIES_SECURE: "true"
+      PYTHONUNBUFFERED: "1"
+
+  redash-worker:
+    environment:
+      REDASH_HOST: https://${OBS_STACK_PUBLIC_HOST:?OBS_STACK_PUBLIC_HOST is required}
+      REDASH_LOG_LEVEL: INFO
+      REDASH_REDIS_URL: redis://redis:6379/0
+      REDASH_DATABASE_URL: postgresql://redash:${REDASH_DB_PASSWORD:?REDASH_DB_PASSWORD is required}@redash-postgres:5432/redash
+      REDASH_SECRET_KEY: ${REDASH_SECRET_KEY:?REDASH_SECRET_KEY is required}
+      REDASH_COOKIE_SECRET: ${REDASH_COOKIE_SECRET:?REDASH_COOKIE_SECRET is required}
+      PYTHONUNBUFFERED: "1"
+
+  redash-scheduler:
+    environment:
+      REDASH_HOST: https://${OBS_STACK_PUBLIC_HOST:?OBS_STACK_PUBLIC_HOST is required}
+      REDASH_LOG_LEVEL: INFO
+      REDASH_REDIS_URL: redis://redis:6379/0
+      REDASH_DATABASE_URL: postgresql://redash:${REDASH_DB_PASSWORD:?REDASH_DB_PASSWORD is required}@redash-postgres:5432/redash
+      REDASH_SECRET_KEY: ${REDASH_SECRET_KEY:?REDASH_SECRET_KEY is required}
+      REDASH_COOKIE_SECRET: ${REDASH_COOKIE_SECRET:?REDASH_COOKIE_SECRET is required}
+      PYTHONUNBUFFERED: "1"
+
+  redash-init:
+    environment:
+      REDASH_HOST: https://${OBS_STACK_PUBLIC_HOST:?OBS_STACK_PUBLIC_HOST is required}
+      REDASH_LOG_LEVEL: INFO
+      REDASH_REDIS_URL: redis://redis:6379/0
+      REDASH_DATABASE_URL: postgresql://redash:${REDASH_DB_PASSWORD:?REDASH_DB_PASSWORD is required}@redash-postgres:5432/redash
+      REDASH_SECRET_KEY: ${REDASH_SECRET_KEY:?REDASH_SECRET_KEY is required}
+      REDASH_COOKIE_SECRET: ${REDASH_COOKIE_SECRET:?REDASH_COOKIE_SECRET is required}
+      PYTHONUNBUFFERED: "1"
+
+  grafana:
+    # Internal only; accessed through authenticated TLS gateway.
+    ports: !reset []
+    environment:
+      GF_SECURITY_ADMIN_USER: ${GRAFANA_ADMIN_USER:?GRAFANA_ADMIN_USER is required}
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:?GRAFANA_ADMIN_PASSWORD is required}
+      GF_USERS_ALLOW_SIGN_UP: "false"
+      GF_USERS_ALLOW_ORG_CREATE: "false"
+      GF_AUTH_ANONYMOUS_ENABLED: "false"
+      GF_AUTH_BASIC_ENABLED: "true"
+      GF_SERVER_ROOT_URL: https://${OBS_STACK_PUBLIC_HOST:?OBS_STACK_PUBLIC_HOST is required}/grafana/
+      GF_SERVER_SERVE_FROM_SUB_PATH: "true"
+      GF_SERVER_DOMAIN: ${OBS_STACK_PUBLIC_HOST:?OBS_STACK_PUBLIC_HOST is required}
+      GF_SERVER_ENFORCE_DOMAIN: "true"
+      GF_SECURITY_COOKIE_SECURE: "true"
+      GF_SECURITY_COOKIE_SAMESITE: "strict"
+      GF_SECURITY_STRICT_TRANSPORT_SECURITY: "true"
+      GF_SECURITY_STRICT_TRANSPORT_SECURITY_MAX_AGE_SECONDS: "31536000"
+      # Disable public dashboards unless explicitly approved per instance.
+      GF_FEATURE_TOGGLES_ENABLE: ""
+
+  prometheus:
+    # PROTECTED: no host port publish. Not exposed by public nginx profile.
+    ports: !reset []
+    command:
+      - "--config.file=/etc/prometheus/prometheus.yml"
+      - "--storage.tsdb.path=/prometheus"
+      - "--storage.tsdb.retention.time=15d"
+      - "--web.listen-address=0.0.0.0:9090"
+      - "--web.route-prefix=/prometheus"
+      - "--web.external-url=https://${OBS_STACK_PUBLIC_HOST:?OBS_STACK_PUBLIC_HOST is required}/prometheus/"
+      - "--web.enable-lifecycle=false"
+
+  loki:
+    # PROTECTED: no host port publish. Not exposed by public nginx profile.
+    ports: !reset []
+
+  alloy:
+    # PROTECTED: no host port publish. Not exposed by public nginx profile.
+    ports: !reset []
+    # Keep Docker socket read-only; treat as sensitive host access (Phase A review item).
+
+  nginx:
+    # Public entrypoint only. TLS terminates here.
+    ports: !override
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./deploy/production/nginx/nginx.prod.conf:/etc/nginx/nginx.conf:ro
+      - ./apps/portal:/usr/share/nginx/html/portal:ro
+      - ${TLS_CERT_PATH:?TLS_CERT_PATH is required}:/etc/nginx/tls/fullchain.pem:ro
+      - ${TLS_KEY_PATH:?TLS_KEY_PATH is required}:/etc/nginx/tls/privkey.pem:ro
+      - ${BASIC_AUTH_HTPASSWD_PATH:?BASIC_AUTH_HTPASSWD_PATH is required}:/etc/nginx/auth/.htpasswd:ro
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- --no-check-certificate https://127.0.0.1/health || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
