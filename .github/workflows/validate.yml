@@ -57,7 +57,7 @@ jobs:
         run: |
           set -a && . ./.env && set +a
           STACK_ARGS="-c deploy/dev/base.yml"
-          for f in apps/*/stack.yml apps/observer/*/stack.yml; do
+          for f in apps/*/dev/stack.yml apps/observer/*/dev/stack.yml; do
             [ -f "$f" ] && STACK_ARGS="$STACK_ARGS -c $f"
           done
           STACK_ROOT=$GITHUB_WORKSPACE docker stack config $STACK_ARGS > /tmp/dev-stack.rendered.yml
@@ -67,7 +67,7 @@ jobs:
         run: |
           set -a && . ./.env && set +a
           STACK_ARGS="-c deploy/prod/base.yml"
-          for f in apps/*/stack.yml apps/observer/*/stack.yml; do
+          for f in apps/*/prod/stack.yml apps/observer/*/prod/stack.yml; do
             [ -f "$f" ] && STACK_ARGS="$STACK_ARGS -c $f"
           done
           STACK_ROOT=$GITHUB_WORKSPACE docker stack config $STACK_ARGS > /tmp/prod-stack.rendered.yml
@@ -106,7 +106,7 @@ jobs:
           docker swarm init 2>/dev/null || true
           set -a && . ./.env && set +a
           STACK_ARGS="-c deploy/dev/base.yml"
-          for f in apps/*/stack.yml apps/observer/*/stack.yml; do
+          for f in apps/*/dev/stack.yml apps/observer/*/dev/stack.yml; do
             [ -f "$f" ] && STACK_ARGS="$STACK_ARGS -c $f"
           done
           STACK_ROOT=$GITHUB_WORKSPACE docker stack deploy --prune --resolve-image always $STACK_ARGS obs-stack

@@ -1,0 +1,4 @@
+# postgres - dev non-secret configuration
+# Secrets are in the global .env file
+POSTGRES_DB: redash
+WALG_COMPRESSION_METHOD: lz4

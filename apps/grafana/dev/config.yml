@@ -1,0 +1,3 @@
+# grafana - dev non-secret configuration
+# Secrets are in the global .env file
+GF_SERVER_ROOT_URL: http://localhost:3000

@@ -7,12 +7,12 @@ ENV_FILE ?=
 ifeq ($(ENV),dev)
   ENV_FILE_EFFECTIVE := $(if $(strip $(ENV_FILE)),$(ENV_FILE),.env)
   STACK_FILE := deploy/dev/base.yml
-  SERVICE_STACKS := $(wildcard apps/*/stack.yml) $(wildcard apps/observer/*/stack.yml)
+  SERVICE_STACKS := $(wildcard apps/*/dev/stack.yml) $(wildcard apps/observer/*/dev/stack.yml)
   PROFILE_NOTE := dev (deploy/dev/base.yml + per-service stacks)
 else ifeq ($(ENV),prod)
   ENV_FILE_EFFECTIVE := $(ENV_FILE)
   STACK_FILE := deploy/prod/base.yml
-  SERVICE_STACKS := $(wildcard apps/*/stack.yml) $(wildcard apps/observer/*/stack.yml)
+  SERVICE_STACKS := $(wildcard apps/*/prod/stack.yml) $(wildcard apps/observer/*/prod/stack.yml)
   PROFILE_NOTE := prod (deploy/prod/base.yml + per-service stacks)
 else
   $(error Invalid ENV='$(ENV)'. Use ENV=dev or ENV=prod)

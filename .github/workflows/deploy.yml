@@ -70,7 +70,8 @@ jobs:
               set -a; . "$ENV_FILE_PATH"; set +a
             fi
             STACK_ARGS="-c deploy/${ENV_PROFILE:-dev}/base.yml"
-            for f in apps/*/stack.yml apps/observer/*/stack.yml; do
+            ENV_DIR="${ENV_PROFILE:-dev}"
+            for f in apps/*/$ENV_DIR/stack.yml apps/observer/*/$ENV_DIR/stack.yml; do
               [ -f "$f" ] && STACK_ARGS="$STACK_ARGS -c $f"
             done
             docker stack deploy --prune --resolve-image always $STACK_ARGS "${STACK_NAME:-obs-stack}"

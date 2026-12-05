@@ -1,0 +1,121 @@
+services:
+  redash-init:
+    image: redash/redash:26.9.0
+    command: create_db
+    environment:
+      REDASH_HOST: ${REDASH_HOST:-http://localhost:5000}
+      REDASH_LOG_LEVEL: INFO
+      REDASH_REDIS_URL: redis://redis:6379/0
+      REDASH_DATABASE_URL: postgresql://${REDASH_DB_USER:-redash}:${REDASH_DB_PASSWORD:-change_me}@postgres:5432/${REDASH_DB_NAME:-redash}
+      REDASH_SECRET_KEY: ${REDASH_SECRET_KEY:-change_me}
+      REDASH_COOKIE_SECRET: ${REDASH_COOKIE_SECRET:-change_me}
+      REDASH_PROXIES_COUNT: 1
+      PYTHONUNBUFFERED: '1'
+    networks:
+    - obs
+    deploy:
+      mode: replicated
+      replicas: 0
+      restart_policy:
+        condition: none
+      resources:
+        limits:
+          cpus: ${REDASH_INIT_CPU_LIMIT:-0.50}
+          memory: ${REDASH_INIT_MEM_LIMIT:-512M}
+  redash-server:
+    image: redash/redash:26.9.0
+    command: server
+    environment:
+      REDASH_HOST: ${REDASH_HOST:-http://127.0.0.1/redash}
+      SCRIPT_NAME: /redash
+      REDASH_LOG_LEVEL: INFO
+      REDASH_REDIS_URL: redis://redis:6379/0
+      REDASH_DATABASE_URL: postgresql://${REDASH_DB_USER:-redash}:${REDASH_DB_PASSWORD:-change_me}@postgres:5432/${REDASH_DB_NAME:-redash}
+      REDASH_SECRET_KEY: ${REDASH_SECRET_KEY:-change_me}
+      REDASH_COOKIE_SECRET: ${REDASH_COOKIE_SECRET:-change_me}
+      REDASH_PROXIES_COUNT: 1
+      REDASH_RATELIMIT_ENABLED: 'false'
+      PYTHONUNBUFFERED: '1'
+    networks:
+    - obs
+    healthcheck:
+      test:
+      - CMD-SHELL
+      - wget -qO- http://localhost:5000/redash/ping || exit 1
+      interval: 15s
+      timeout: 5s
+      retries: 10
+    deploy:
+      replicas: 2
+      restart_policy:
+        condition: on-failure
+        delay: 5s
+      update_config:
+        parallelism: 1
+        delay: 10s
+        failure_action: rollback
+        monitor: 30s
+        order: start-first
+      rollback_config:
+        parallelism: 1
+        order: start-first
+      resources:
+        limits:
+          cpus: ${REDASH_SERVER_CPU_LIMIT:-1.00}
+          memory: ${REDASH_SERVER_MEM_LIMIT:-1024M}
+  redash-worker:
+    image: redash/redash:26.9.0
+    command: worker
+    environment:
+      REDASH_HOST: ${REDASH_HOST:-http://localhost:5000}
+      REDASH_LOG_LEVEL: INFO
+      REDASH_REDIS_URL: redis://redis:6379/0
+      REDASH_DATABASE_URL: postgresql://${REDASH_DB_USER:-redash}:${REDASH_DB_PASSWORD:-change_me}@postgres:5432/${REDASH_DB_NAME:-redash}
+      REDASH_SECRET_KEY: ${REDASH_SECRET_KEY:-change_me}
+      REDASH_COOKIE_SECRET: ${REDASH_COOKIE_SECRET:-change_me}
+      REDASH_PROXIES_COUNT: 1
+      QUEUES: queries,scheduled_queries,celery
+      WORKERS_COUNT: '2'
+      PYTHONUNBUFFERED: '1'
+    networks:
+    - obs
+    deploy:
+      replicas: 2
+      restart_policy:
+        condition: on-failure
+        delay: 5s
+      update_config:
+        parallelism: 1
+        delay: 10s
+        failure_action: rollback
+        order: start-first
+      rollback_config:
+        parallelism: 1
+        order: start-first
+      resources:
+        limits:
+          cpus: ${REDASH_WORKER_CPU_LIMIT:-1.00}
+          memory: ${REDASH_WORKER_MEM_LIMIT:-1024M}
+  redash-scheduler:
+    image: redash/redash:26.9.0
+    command: scheduler
+    environment:
+      REDASH_HOST: ${REDASH_HOST:-http://localhost:5000}
+      REDASH_LOG_LEVEL: INFO
+      REDASH_REDIS_URL: redis://redis:6379/0
+      REDASH_DATABASE_URL: postgresql://${REDASH_DB_USER:-redash}:${REDASH_DB_PASSWORD:-change_me}@postgres:5432/${REDASH_DB_NAME:-redash}
+      REDASH_SECRET_KEY: ${REDASH_SECRET_KEY:-change_me}
+      REDASH_COOKIE_SECRET: ${REDASH_COOKIE_SECRET:-change_me}
+      REDASH_PROXIES_COUNT: 1
+      PYTHONUNBUFFERED: '1'
+    networks:
+    - obs
+    deploy:
+      replicas: 1
+      restart_policy:
+        condition: on-failure
+        delay: 5s
+      resources:
+        limits:
+          cpus: ${REDASH_SCHEDULER_CPU_LIMIT:-0.50}
+          memory: ${REDASH_SCHEDULER_MEM_LIMIT:-512M}

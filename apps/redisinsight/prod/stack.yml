@@ -1,0 +1,27 @@
+services:
+  redisinsight:
+    image: redis/redisinsight:3.8.0
+    environment:
+      RI_PROXY_PATH: /redisinsight
+      RI_ACCEPT_TERMS_AND_CONDITIONS: 'true'
+      RI_REDIS_HOST: redis
+      RI_REDIS_PORT: '6379'
+    volumes:
+    - redisinsight_data:/data
+    networks:
+    - obs
+    healthcheck:
+      test:
+      - CMD-SHELL
+      - wget -qO- http://127.0.0.1:5540/redisinsight/api/health/ || exit 1
+      interval: 15s
+      timeout: 5s
+      retries: 10
+    deploy:
+      replicas: 1
+      restart_policy:
+        condition: on-failure
+      resources:
+        limits:
+          cpus: ${REDISINSIGHT_CPU_LIMIT:-0.50}
+          memory: ${REDISINSIGHT_MEM_LIMIT:-512M}

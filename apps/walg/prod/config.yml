@@ -1,0 +1,3 @@
+# walg - prod non-secret configuration
+# Secrets are in the global .env file
+WALG_RETAIN_BACKUPS: 7
