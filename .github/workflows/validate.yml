@@ -35,7 +35,7 @@ concurrency:
 
 jobs:
   validate-compose:
-    name: Validate compose config
+    name: Validate swarm stack config
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
@@ -57,18 +57,21 @@ jobs:
             echo "OBS_STACK_PUBLIC_HOST=obs.example.com"
           } >> .env
 
-      - name: Validate dev compose (compose.yaml + deploy/dev)
-        run: docker compose --env-file .env -f compose.yaml -f deploy/dev/compose.yaml config --quiet
-
-      - name: Validate prod compose (compose.yaml + deploy/prod)
-        run: docker compose --env-file .env -f compose.yaml -f deploy/prod/compose.yaml config --quiet
-
-      - name: Validate swarm stack config (render)
+      - name: Validate dev swarm stack
         run: |
           set -a && . ./.env && set +a
-          STACK_ROOT=$GITHUB_WORKSPACE docker stack config -c swarm/stack.yml > /tmp/swarm-stack.rendered.yml
-          test -s /tmp/swarm-stack.rendered.yml
-          ! grep -n "container_name:" /tmp/swarm-stack.rendered.yml
+          STACK_ROOT=$GITHUB_WORKSPACE docker stack config -c deploy/dev/stack.yml > /tmp/dev-stack.rendered.yml
+          test -s /tmp/dev-stack.rendered.yml
+
+      - name: Validate prod swarm stack
+        run: |
+          set -a && . ./.env && set +a
+          STACK_ROOT=$GITHUB_WORKSPACE docker stack config -c deploy/prod/stack.yml > /tmp/prod-stack.rendered.yml
+          test -s /tmp/prod-stack.rendered.yml
+
+      - name: Validate no container_name in stack files
+        run: |
+          ! grep -rn "container_name:" deploy/dev/stack.yml deploy/prod/stack.yml
 
       - name: Lint YAML
         uses: ibiqlik/action-yamllint@v3
@@ -84,7 +87,7 @@ jobs:
               empty-lines: {max: 1}
 
   smoke-test:
-    name: Smoke test stack (dev)
+    name: Smoke test stack (swarm dev)
     runs-on: ubuntu-latest
     needs: validate-compose
     steps:
@@ -95,29 +98,32 @@ jobs:
         run: cp .env.example .env
 
       - name: Start stack (dev profile)
-        run: docker compose -f compose.yaml -f deploy/dev/compose.yaml up -d
+        run: |
+          docker swarm init 2>/dev/null || true
+          set -a && . ./.env && set +a
+          STACK_ROOT=$GITHUB_WORKSPACE docker stack deploy --prune --resolve-image always -c deploy/dev/stack.yml obs-stack
 
       - name: Wait for services
         run: |
           for i in $(seq 1 60); do
-            if docker compose -f compose.yaml -f deploy/dev/compose.yaml ps --format '{{.Health}}' | grep -q unhealthy; then
+            if docker stack services obs-stack --format '{{.Replicas}}' | grep -q '0/'; then
               sleep 5; continue
             fi
-            running=$(docker compose -f compose.yaml -f deploy/dev/compose.yaml ps --services --filter status=running | wc -l)
+            running=$(docker stack services obs-stack --format '{{.Replicas}}' | grep -c '/')
             if [ "$running" -ge 10 ]; then echo "All services running ($running)"; break; fi
             sleep 5
           done
-          docker compose -f compose.yaml -f deploy/dev/compose.yaml ps
+          docker stack services obs-stack
 
       - name: Verify endpoints
         run: |
           set +e
           curl -sf http://127.0.0.1:5000/redash/ -o /dev/null && echo "Redash OK" || echo "Redash not ready"
           curl -sf http://127.0.0.1:3000/api/health && echo "Grafana OK"
-          curl -sf http://127.0.0.1:9090/prometheus/-/healthy && echo "Prometheus OK"
+          curl -sf http://127.0.0.1:9090/-/healthy && echo "Prometheus OK"
           curl -sf http://127.0.0.1:3100/ready && echo "Loki OK"
           curl -sf http://127.0.0.1/health && echo "Nginx OK"
 
       - name: Tear down
         if: always()
-        run: docker compose -f compose.yaml -f deploy/dev/compose.yaml down -v
+        run: docker stack rm obs-stack 2>/dev/null || true; docker swarm leave --force 2>/dev/null || true

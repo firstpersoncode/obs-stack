@@ -40,7 +40,7 @@ make down
 Endpoints (dev): `http://127.0.0.1/` (portal), `/grafana/`, `/redash/`, `/prometheus/`, `/cloudbeaver/`, `/redisinsight/`, `/health`.
 
 Notes:
-- Use `make up` (or `compose.yaml + deploy/dev/compose.yaml`). Root `compose.yaml` is the shared base only.
+- Use `make up` (deploys via Docker Swarm). No compose mode — Swarm is the only deployment method.
 - `.env.example` is the committed dev env template; `.env` is local (gitignored). Never commit secrets.
 - Grafana metadata is stored in Postgres (`grafana` DB on `postgres`), not SQLite. `grafana_data` volume remains for plugins/cache only.
 - Every service has `deploy.resources.limits` (CPU + memory) to prevent a single container from starving the stack. Defaults are sized by role (infra higher, observability medium, gateway low); app/client services (Redash, CloudBeaver, RedisInsight) are configurable via env vars (`APP_CPU_LIMIT`/`APP_MEM_LIMIT` as fallback, or per-service `REDASH_*`/`CLOUDBEAVER_*`/`REDISINSIGHT_*` overrides). See `.env.example`. Verify with `docker stats`.

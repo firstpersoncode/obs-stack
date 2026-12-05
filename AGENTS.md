@@ -6,7 +6,7 @@ This repository provisions a local development data and observability stack for 
 
 ## 1. Project Purpose and Scope
 
-`obs-stack` is a Docker Compose based local development stack intended to give Hermes agents access to:
+`obs-stack` is a Docker Swarm based platform intended to give Hermes agents access to:
 
 - Application database inspection through DBHub.
 - Business analytics through Redash.
@@ -27,7 +27,7 @@ The following paths and responsibilities exist in the current repository:
 
 | Path | Responsibility |
 | --- | --- |
-| `compose.yaml` | Defines the Docker Compose services, networks, volumes, images, ports, health checks, and dependencies |
+| `deploy/{dev,prod}/stack.yml` | Defines the Docker Swarm services, networks, volumes, images, ports, health checks, and dependencies |
 | `.env.example` | Documents environment variables required by the Compose stack and agent MCP integrations |
 | `.gitignore` | Excludes local secrets, local data, logs, and generated dependencies |
 | `deploy/dev/nginx.conf` | Nginx gateway config for local dev (default `NGINX_CONF`) |
@@ -48,9 +48,9 @@ Always inspect the current tree before relying on this list. Do not assume an un
 
 ### 3.1 Compose project
 
-The Compose project is named `obs-stack` and uses one bridge network named `obs`.
+The Swarm project is named `obs-stack` and uses one bridge network named `obs`.
 
-Images are version pinned in `compose.yaml`. Do not replace pinned versions with `latest`. Any image upgrade must be deliberate, checked for compatibility, and documented with the reason and validation evidence.
+Images are version pinned in `deploy/{dev,prod}/stack.yml`. Do not replace pinned versions with `latest`. Any image upgrade must be deliberate, checked for compatibility, and documented with the reason and validation evidence.
 
 Persistent state is stored in named Docker volumes:
 
@@ -82,7 +82,7 @@ Do not delete, recreate, or migrate persistent volumes as a troubleshooting shor
 | `alloy` | Discovers Docker containers and forwards their logs to Loki | `127.0.0.1:12345` |
 | `nginx` | Local HTTP gateway | `127.0.0.1:80` |
 
-The Compose file currently publishes several service ports directly on loopback in addition to routing selected services through Nginx. Do not describe Nginx as the exclusive access path for every service. CloudBeaver is the exception with no direct host port.
+The Swarm stack currently publishes several service ports directly on loopback in addition to routing selected services through Nginx. Do not describe Nginx as the exclusive access path for every service. CloudBeaver is the exception with no direct host port.
 
 ### 3.3 Request routing
 
@@ -112,13 +112,13 @@ The initialization script creates sample `users` and `orders` tables and an `app
 
 The CloudBeaver initial connection is named `AppDB (read-only)` and targets `appdb` using `app_ro`. Preserve its read only intent.
 
-DBHub is not a service defined in `compose.yaml`. The README documents its Hermes MCP configuration outside this repository at `~/.hermes/mcp/dbhub/dbhub.toml`. The documented default target is `appdb` on the shared PostgreSQL instance. A managed database can be configured by changing that external DBHub configuration. Do not invent or add a DBHub container, repository config file, or fallback DSN without an approved requirement.
+DBHub is not a service defined in `deploy/{dev,prod}/stack.yml`. The README documents its Hermes MCP configuration outside this repository at `~/.hermes/mcp/dbhub/dbhub.toml`. The documented default target is `appdb` on the shared PostgreSQL instance. A managed database can be configured by changing that external DBHub configuration. Do not invent or add a DBHub container, repository config file, or fallback DSN without an approved requirement.
 
 Do not grant write privileges to `app_ro`, use an administrative database account for routine agent inspection, or silently change the DBHub target. Treat changes to database roles, grants, initialization behavior, and connection targets as security sensitive.
 
 ### 3.5 Redis
 
-Redis is a single instance defined in `compose.yaml`, configured by `database/redis/redis.conf`.
+Redis is a single instance defined in `deploy/{dev,prod}/stack.yml`, configured by `database/redis/redis.conf`.
 
 Current configuration enables append only persistence, uses a 256 MB memory limit with `allkeys-lru`, and binds inside the container. The host port is published only on loopback. Redash uses Redis for its cache and queues. The same instance is available for local application caching and queue use.
 

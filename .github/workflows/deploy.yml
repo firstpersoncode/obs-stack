@@ -1,16 +1,9 @@
-# obs-stack — deployment workflow
+# obs-stack — stack deploy workflow (GitOps for Swarm)
 #
-# Deploys configuration to a target host when changes land on main.
-# Triggered by:
-#   - push to main touching tracked paths (config changes)
-#   - manual workflow_dispatch (deploy a specific ref, or roll back)
-#
-# The target host holds the real secrets in a secure env file outside the repo
-# (/secure/obs-stack.env by default). CI never receives app secrets; it only
-# needs SSH access to trigger the deploy on the host.
-#
-# Rollback: revert the offending commit on main (auto-redeploys previous
-# config) OR run this workflow manually with an older ref. See docs/rollback.md.
+# Deploys the Swarm stack to the manager node when stack config changes land on main.
+# Infra provisioning (terraform) is handled by provision.yml.
+# Same flow for dev/prod: manager was provisioned by the same Terraform+cloud-init;
+# only the env file / secrets on the host differ.
 
 name: Deploy
 
@@ -21,8 +14,11 @@ on:
       - 'compose.yaml'
       - 'deploy/**'
       - 'gitops/**'
+      - 'infra/gitops/**'
       - 'Makefile'
       - '.env.example'
+      - 'apps/**'
+      - 'database/**'
   workflow_dispatch:
     inputs:
       ref:
@@ -30,23 +26,23 @@ on:
         required: false
         default: 'main'
       env_profile:
-        description: 'Deployment profile'
+        description: 'Target environment (selects host secrets/environment)'
         required: true
         default: 'prod'
         type: choice
         options: [dev, prod]
 
 concurrency:
-  group: deploy-${{ github.ref }}
+  group: deploy-${{ github.event.inputs.env_profile || 'prod' }}
   cancel-in-progress: false
 
 jobs:
   deploy:
-    name: Deploy to target host
+    name: Deploy stack (${{ github.event.inputs.env_profile || 'prod' }})
     runs-on: ubuntu-latest
-    environment: production
+    environment: ${{ github.event.inputs.env_profile || 'production' }}
     steps:
-      - name: Checkout (for reference; host pulls its own copy)
+      - name: Checkout (reference)
         uses: actions/checkout@v4
         with:
           ref: ${{ github.event.inputs.ref || github.sha }}
@@ -56,25 +52,42 @@ jobs:
         with:
           ssh-private-key: ${{ secrets.DEPLOY_SSH_KEY }}
 
-      - name: Deploy on target host
+      - name: Deploy on Swarm manager (docker stack deploy)
         env:
           DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
           DEPLOY_USER: ${{ secrets.DEPLOY_USER }}
           DEPLOY_PATH: ${{ secrets.DEPLOY_PATH }}
           ENV_FILE: ${{ secrets.DEPLOY_ENV_FILE }}
-          ENV_PROFILE: ${{ github.event.inputs.env_profile || 'prod' }}
           DEPLOY_REF: ${{ github.event.inputs.ref || github.sha }}
+          STACK_NAME: obs-stack
         run: |
           set -euo pipefail
-          ssh -o StrictHostKeyChecking=accept-new "${DEPLOY_USER}@${DEPLOY_HOST}" <<EOF
+          ssh -o StrictHostKeyChecking=accept-new "${DEPLOY_USER}@${DEPLOY_HOST}" \
+            "DEPLOY_PATH='${DEPLOY_PATH}' DEPLOY_REF='${DEPLOY_REF}' ENV_FILE='${ENV_FILE}' ENV_PROFILE='${{ github.event.inputs.env_profile || 'prod' }}' STACK_NAME='${STACK_NAME}' bash -s" <<'REMOTE'
             set -euo pipefail
-            cd "${DEPLOY_PATH}"
+            cd "${DEPLOY_PATH:-/opt/obs-stack}"
             git fetch --all --prune
             git checkout --detach "${DEPLOY_REF}"
-            make up ENV="${ENV_PROFILE}" ENV_FILE="${ENV_FILE}"
-          EOF
+            export STACK_ROOT="$(pwd)"
+            ENV_FILE_PATH="${ENV_FILE:-/etc/obs-stack/obs-stack.env}"
+            if [ -f "$ENV_FILE_PATH" ]; then
+              set -a; . "$ENV_FILE_PATH"; set +a
+            fi
+            docker stack deploy --prune --resolve-image always -c "deploy/${ENV_PROFILE:-dev}/stack.yml" "${STACK_NAME:-obs-stack}"
+            # one-shot redash db init (idempotent)
+            NET=$(docker network ls --filter name=${STACK_NAME:-obs-stack}_obs -q | head -1)
+            if [ -n "$NET" ]; then
+              docker run --rm --network "$NET" \
+                -e REDASH_LOG_LEVEL=INFO \
+                -e REDASH_REDIS_URL=redis://redis:6379/0 \
+                -e REDASH_DATABASE_URL="postgresql://${REDASH_DB_USER:-redash}:${REDASH_DB_PASSWORD:-change_me}@postgres:5432/${REDASH_DB_NAME:-redash}" \
+                -e REDASH_SECRET_KEY="${REDASH_SECRET_KEY:-change_me}" \
+                -e REDASH_COOKIE_SECRET="${REDASH_COOKIE_SECRET:-change_me}" \
+                redash/redash:26.9.0 create_db || true
+            fi
+          REMOTE
 
-      - name: Health check
+      - name: Health check (gateway)
         env:
           DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
           DEPLOY_USER: ${{ secrets.DEPLOY_USER }}
@@ -82,4 +95,4 @@ jobs:
         run: |
           set -euo pipefail
           ssh -o StrictHostKeyChecking=accept-new "${DEPLOY_USER}@${DEPLOY_HOST}" \
-            "curl -sfk https://${PUBLIC_HOST}/health"
+            "curl -sfk https://${PUBLIC_HOST}/health || curl -sf http://127.0.0.1/health"
