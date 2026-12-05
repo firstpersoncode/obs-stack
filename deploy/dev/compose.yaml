@@ -17,6 +17,17 @@ services:
       POSTGRES_PASSWORD: ${REDASH_DB_PASSWORD}
       POSTGRES_DB: redash
       APP_DB_PASSWORD: ${APP_DB_PASSWORD:-change_me}
+      GRAFANA_DB_PASSWORD: ${GRAFANA_DB_PASSWORD:-change_me}
+      # WAL-G backup (local default). archive_command runs inside this container.
+      WALG_FILE_PREFIX: ${WALG_FILE_PREFIX:-/var/lib/postgresql/backups}
+      WALG_COMPRESSION_METHOD: ${WALG_COMPRESSION_METHOD:-lz4}
+      # Optional opt-in (software-house-controlled S3/R2 backup target). Leave empty for local.
+      WALG_S3_PREFIX: ${WALG_S3_PREFIX:-}
+      AWS_ACCESS_KEY_ID: ${AWS_ACCESS_KEY_ID:-}
+      AWS_SECRET_ACCESS_KEY: ${AWS_SECRET_ACCESS_KEY:-}
+      AWS_ENDPOINT: ${AWS_ENDPOINT:-}
+      AWS_REGION: ${AWS_REGION:-}
+      AWS_S3_FORCE_PATH_STYLE: ${AWS_S3_FORCE_PATH_STYLE:-}
     ports:
       - "127.0.0.1:5433:5432"
 
@@ -27,6 +38,27 @@ services:
   cloudbeaver:
     environment:
       CLOUDBEAVER_ROOT_URI: /cloudbeaver/
+
+  redisinsight:
+    ports:
+      - "127.0.0.1:5540:5540"
+    environment:
+      RI_PROXY_PATH: /redisinsight
+      RI_ACCEPT_TERMS_AND_CONDITIONS: "true"
+      RI_REDIS_HOST: redis
+      RI_REDIS_PORT: "6379"
+
+  wal-g-backup:
+    environment:
+      PGPASSWORD: ${REDASH_DB_PASSWORD:-change_me}
+      WALG_FILE_PREFIX: ${WALG_FILE_PREFIX:-/var/lib/postgresql/backups}
+      WALG_COMPRESSION_METHOD: ${WALG_COMPRESSION_METHOD:-lz4}
+      WALG_S3_PREFIX: ${WALG_S3_PREFIX:-}
+      AWS_ACCESS_KEY_ID: ${AWS_ACCESS_KEY_ID:-}
+      AWS_SECRET_ACCESS_KEY: ${AWS_SECRET_ACCESS_KEY:-}
+      AWS_ENDPOINT: ${AWS_ENDPOINT:-}
+      AWS_REGION: ${AWS_REGION:-}
+      AWS_S3_FORCE_PATH_STYLE: ${AWS_S3_FORCE_PATH_STYLE:-}
 
   redash-init:
     environment:
@@ -87,6 +119,12 @@ services:
       GF_USERS_ALLOW_SIGN_UP: "false"
       GF_SERVER_ROOT_URL: http://127.0.0.1/grafana/
       GF_SERVER_SERVE_FROM_SUB_PATH: "true"
+      GF_DATABASE_TYPE: postgres
+      GF_DATABASE_HOST: redash-postgres:5432
+      GF_DATABASE_NAME: grafana
+      GF_DATABASE_USER: grafana
+      GF_DATABASE_PASSWORD: ${GRAFANA_DB_PASSWORD:-change_me}
+      GF_DATABASE_SSL_MODE: disable
 
   prometheus:
     command:

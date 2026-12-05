@@ -318,7 +318,7 @@ A production deployment is not complete until all of the following are verified 
 - All dev/placeholder secrets rotated; secrets stored in an approved secret mechanism, never in Git, Notion, logs, or images.
 - Database roles remain read-only for agents; production database accounts are separate from dev accounts.
 - TLS for all external and inter-service traffic where applicable; cloud database connections use TLS.
-- Backup and restore procedures for stateful volumes (Postgres, Grafana, Prometheus, Loki, Redash metadata) tested.
+- Backup and restore procedures for stateful volumes (Postgres, Grafana, Prometheus, Loki, Redash metadata) tested. WAL-G is the backup tool for the local Postgres instance (Redash metadata + Grafana metadata): default target is a local volume (`WALG_FILE_PREFIX`); optional opt-in target is a software-house-controlled S3/R2 bucket (`WALG_S3_PREFIX` + credentials from secret manager). External/managed databases are the provider's backup responsibility, not obs-stack's.
 - Retention, disk usage, and resource limits reviewed and set for production load.
 - Monitoring of the monitoring stack: health checks, alerting, and log retention validated.
 - Upgrade and rollback procedure documented and tested.

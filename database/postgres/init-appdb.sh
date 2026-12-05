@@ -6,6 +6,7 @@
 set -e
 
 APP_DB_PASSWORD="${APP_DB_PASSWORD:-change_me}"
+GRAFANA_DB_PASSWORD="${GRAFANA_DB_PASSWORD:-change_me}"
 
 psql -v ON_ERROR_STOP=1 --username "$POSTGRES_USER" --dbname "$POSTGRES_DB" <<-EOSQL
 SELECT 'CREATE DATABASE appdb' WHERE NOT EXISTS (SELECT FROM pg_database WHERE datname = 'appdb')\gexec
@@ -38,4 +39,23 @@ GRANT CONNECT ON DATABASE appdb TO app_ro;
 GRANT USAGE ON SCHEMA public TO app_ro;
 GRANT SELECT ON ALL TABLES IN SCHEMA public TO app_ro;
 ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT SELECT ON TABLES TO app_ro;
+EOSQL
+
+# Grafana metadata database (used by Grafana instead of local SQLite).
+# Created on first container start. Idempotent so it is safe to re-run.
+psql -v ON_ERROR_STOP=1 --username "$POSTGRES_USER" --dbname "$POSTGRES_DB" <<-EOSQL
+SELECT 'CREATE DATABASE grafana' WHERE NOT EXISTS (SELECT FROM pg_database WHERE datname = 'grafana')\gexec
+DO \$\$
+BEGIN
+  IF NOT EXISTS (SELECT FROM pg_roles WHERE rolname = 'grafana') THEN
+    CREATE ROLE grafana LOGIN PASSWORD '${GRAFANA_DB_PASSWORD}';
+  END IF;
+END\$\$;
+GRANT ALL PRIVILEGES ON DATABASE grafana TO grafana;
+EOSQL
+
+# Grafana migrations create/own tables in the grafana DB; ensure schema privileges.
+psql -v ON_ERROR_STOP=1 --username "$POSTGRES_USER" --dbname "grafana" <<-EOSQL
+GRANT ALL ON SCHEMA public TO grafana;
+ALTER DATABASE grafana OWNER TO grafana;
 EOSQL
