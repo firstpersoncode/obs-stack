@@ -16,7 +16,7 @@ networks:
     driver: bridge
 
 volumes:
-  redash_postgres_data:
+  postgres_data:
   grafana_data:
   prometheus_data:
   loki_data:
@@ -39,9 +39,9 @@ services:
       - walg_backups:/var/lib/postgresql/backups
     networks: [obs]
 
-  redash-postgres:
+  postgres:
     image: ghcr.io/0xfl4g/postgres-wal-g:16-v3.0.9
-    container_name: redash-postgres
+    container_name: postgres
     restart: unless-stopped
     command:
       - postgres
@@ -67,7 +67,7 @@ services:
       AWS_REGION: ${AWS_REGION:-}
       AWS_S3_FORCE_PATH_STYLE: ${AWS_S3_FORCE_PATH_STYLE:-}
     volumes:
-      - redash_postgres_data:/var/lib/postgresql/data
+      - postgres_data:/var/lib/postgresql/data
       - ./database/postgres/init-appdb.sh:/docker-entrypoint-initdb.d/init-appdb.sh:ro
       - walg_backups:/var/lib/postgresql/backups
     networks: [obs]
@@ -136,7 +136,7 @@ services:
     restart: "no"
     command: create_db
     depends_on:
-      redash-postgres:
+      postgres:
         condition: service_healthy
       redis:
         condition: service_healthy
@@ -151,7 +151,7 @@ services:
     depends_on:
       redash-init:
         condition: service_completed_successfully
-      redash-postgres:
+      postgres:
         condition: service_healthy
       redis:
         condition: service_healthy
@@ -166,7 +166,7 @@ services:
     depends_on:
       redash-init:
         condition: service_completed_successfully
-      redash-postgres:
+      postgres:
         condition: service_healthy
       redis:
         condition: service_healthy
@@ -179,7 +179,7 @@ services:
     restart: unless-stopped
     command: scheduler
     depends_on:
-      redash-postgres:
+      postgres:
         condition: service_healthy
       redis:
         condition: service_healthy
@@ -278,7 +278,7 @@ services:
     user: postgres
     entrypoint: ["/bin/bash", "/opt/walg/backup-loop.sh"]
     environment:
-      PGHOST: redash-postgres
+      PGHOST: postgres
       PGPORT: "5432"
       PGUSER: redash
       PGDATABASE: postgres
@@ -294,12 +294,12 @@ services:
       WALG_RETAIN_BACKUPS: ${WALG_RETAIN_BACKUPS:-7}
       WALG_BASEBACKUP_INTERVAL_SECONDS: ${WALG_BASEBACKUP_INTERVAL_SECONDS:-86400}
     volumes:
-      - redash_postgres_data:/var/lib/postgresql/data:ro
+      - postgres_data:/var/lib/postgresql/data:ro
       - walg_backups:/var/lib/postgresql/backups
       - ./apps/walg/backup-loop.sh:/opt/walg/backup-loop.sh:ro
     networks: [obs]
     depends_on:
-      redash-postgres:
+      postgres:
         condition: service_healthy
       wal-g-init-perms:
         condition: service_completed_successfully

@@ -23,16 +23,16 @@ Endpoints (dev): `http://127.0.0.1/` (portal), `/grafana/`, `/redash/`, `/promet
 Notes:
 - Use `make up` (or `compose.yaml + deploy/dev/compose.yaml`). Root `compose.yaml` is the shared base only.
 - `.env.example` is the committed dev env template; `.env` is local (gitignored). Never commit secrets.
-- Grafana metadata is stored in Postgres (`grafana` DB on `redash-postgres`), not SQLite. `grafana_data` volume remains for plugins/cache only.
+- Grafana metadata is stored in Postgres (`grafana` DB on `postgres`), not SQLite. `grafana_data` volume remains for plugins/cache only.
 
 ## Grafana Postgres backend
 
 - Grafana uses `GF_DATABASE_TYPE=postgres` (configured in `deploy/dev/compose.yaml` and `deploy/prod/compose.yaml`) with DB `grafana` and role `grafana`.
 - On a fresh Postgres volume, `database/postgres/init-appdb.sh` creates the `grafana` DB/role idempotently (password from `GRAFANA_DB_PASSWORD`).
-- Grafana metadata lives in the same Postgres instance as Redash metadata (`redash-postgres`), so Postgres backups (WAL-G) cover both automatically.
+- Grafana metadata lives in the same Postgres instance as Redash metadata (`postgres`), so Postgres backups (WAL-G) cover both automatically.
 
 ```bash
-docker compose exec -T redash-postgres pg_dump -U redash -d grafana > grafana-metadata.sql
+docker compose exec -T postgres pg_dump -U redash -d grafana > grafana-metadata.sql
 ```
 
 ### Migration for existing initialized Postgres volumes
@@ -41,19 +41,19 @@ Postgres init scripts only run on an empty data dir. For an existing volume, cre
 
 ```bash
 # set a real password (match GRAFANA_DB_PASSWORD in your env file)
-docker compose exec redash-postgres psql -U redash -d redash -c "CREATE ROLE grafana LOGIN PASSWORD 'REPLACE_ME';"
-docker compose exec redash-postgres psql -U redash -d redash -c "CREATE DATABASE grafana OWNER grafana;"
-docker compose exec redash-postgres psql -U redash -d grafana -c "GRANT ALL ON SCHEMA public TO grafana;"
+docker compose exec postgres psql -U redash -d redash -c "CREATE ROLE grafana LOGIN PASSWORD 'REPLACE_ME';"
+docker compose exec postgres psql -U redash -d redash -c "CREATE DATABASE grafana OWNER grafana;"
+docker compose exec postgres psql -U redash -d grafana -c "GRANT ALL ON SCHEMA public TO grafana;"
 ```
 
 Then add `GRAFANA_DB_PASSWORD` to your env file, apply the updated compose config, and restart Grafana. If you need to preserve existing SQLite-based Grafana state, export/import dashboards/datasources (or use a Grafana DB migration tool) before cutover; a fresh stack starts clean on Postgres.
 
 ## WAL-G backups (obs-stack Postgres)
 
-WAL-G backs up the local `redash-postgres` instance (Redash metadata DB + Grafana metadata DB + local `appdb`). It is the backup tool for obs-stack's own databases; **external/managed databases are the provider's responsibility**.
+WAL-G backs up the local `postgres` instance (Redash metadata DB + Grafana metadata DB + local `appdb`). It is the backup tool for obs-stack's own databases; **external/managed databases are the provider's responsibility**.
 
 **How it works**
-- `redash-postgres` runs with WAL archiving enabled (`archive_mode=on`, `archive_command='wal-g wal-push %p'`). Every completed WAL segment is pushed to the configured WAL-G target.
+- `postgres` runs with WAL archiving enabled (`archive_mode=on`, `archive_command='wal-g wal-push %p'`). Every completed WAL segment is pushed to the configured WAL-G target.
 - `wal-g-backup` sidecar runs scheduled base backups (`wal-g backup-push`) and retention pruning (`wal-g delete retain FULL N --confirm`). Default: daily base backup, keep last 7.
 - Both services use the same WAL-G target configuration. Default is local; opt-in is a config change only (no code change).
 
@@ -83,7 +83,7 @@ docker compose logs --tail=100 wal-g-backup
 docker compose exec wal-g-backup wal-g backup-list
 
 # confirm WAL segments are archived (local target)
-docker compose exec redash-postgres ls /var/lib/postgresql/backups/wal_005 | head
+docker compose exec postgres ls /var/lib/postgresql/backups/wal_005 | head
 ```
 
 **Restore test (throwaway instance / PITR)**

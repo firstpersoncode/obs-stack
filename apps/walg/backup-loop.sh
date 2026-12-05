@@ -8,7 +8,7 @@ set -euo pipefail
 
 log() { printf '[wal-g-backup] %s %s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$*" >&2; }
 
-: "${PGHOST:=redash-postgres}"
+: "${PGHOST:=postgres}"
 : "${PGPORT:=5432}"
 : "${PGUSER:=postgres}"
 : "${PGDATABASE:=postgres}"

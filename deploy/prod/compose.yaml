@@ -28,7 +28,7 @@
 name: obs-stack
 
 services:
-  redash-postgres:
+  postgres:
     # Internal only. No host port publish in production.
     ports: !reset []
     environment:
@@ -92,7 +92,7 @@ services:
       SCRIPT_NAME: /redash
       REDASH_LOG_LEVEL: INFO
       REDASH_REDIS_URL: redis://redis:6379/0
-      REDASH_DATABASE_URL: postgresql://redash:${REDASH_DB_PASSWORD:?REDASH_DB_PASSWORD is required}@redash-postgres:5432/redash
+      REDASH_DATABASE_URL: postgresql://redash:${REDASH_DB_PASSWORD:?REDASH_DB_PASSWORD is required}@postgres:5432/redash
       REDASH_SECRET_KEY: ${REDASH_SECRET_KEY:?REDASH_SECRET_KEY is required}
       REDASH_COOKIE_SECRET: ${REDASH_COOKIE_SECRET:?REDASH_COOKIE_SECRET is required}
       REDASH_PROXIES_COUNT: 1
@@ -106,7 +106,7 @@ services:
       REDASH_HOST: https://${OBS_STACK_PUBLIC_HOST:?OBS_STACK_PUBLIC_HOST is required}
       REDASH_LOG_LEVEL: INFO
       REDASH_REDIS_URL: redis://redis:6379/0
-      REDASH_DATABASE_URL: postgresql://redash:${REDASH_DB_PASSWORD:?REDASH_DB_PASSWORD is required}@redash-postgres:5432/redash
+      REDASH_DATABASE_URL: postgresql://redash:${REDASH_DB_PASSWORD:?REDASH_DB_PASSWORD is required}@postgres:5432/redash
       REDASH_SECRET_KEY: ${REDASH_SECRET_KEY:?REDASH_SECRET_KEY is required}
       REDASH_COOKIE_SECRET: ${REDASH_COOKIE_SECRET:?REDASH_COOKIE_SECRET is required}
       PYTHONUNBUFFERED: "1"
@@ -116,7 +116,7 @@ services:
       REDASH_HOST: https://${OBS_STACK_PUBLIC_HOST:?OBS_STACK_PUBLIC_HOST is required}
       REDASH_LOG_LEVEL: INFO
       REDASH_REDIS_URL: redis://redis:6379/0
-      REDASH_DATABASE_URL: postgresql://redash:${REDASH_DB_PASSWORD:?REDASH_DB_PASSWORD is required}@redash-postgres:5432/redash
+      REDASH_DATABASE_URL: postgresql://redash:${REDASH_DB_PASSWORD:?REDASH_DB_PASSWORD is required}@postgres:5432/redash
       REDASH_SECRET_KEY: ${REDASH_SECRET_KEY:?REDASH_SECRET_KEY is required}
       REDASH_COOKIE_SECRET: ${REDASH_COOKIE_SECRET:?REDASH_COOKIE_SECRET is required}
       PYTHONUNBUFFERED: "1"
@@ -126,7 +126,7 @@ services:
       REDASH_HOST: https://${OBS_STACK_PUBLIC_HOST:?OBS_STACK_PUBLIC_HOST is required}
       REDASH_LOG_LEVEL: INFO
       REDASH_REDIS_URL: redis://redis:6379/0
-      REDASH_DATABASE_URL: postgresql://redash:${REDASH_DB_PASSWORD:?REDASH_DB_PASSWORD is required}@redash-postgres:5432/redash
+      REDASH_DATABASE_URL: postgresql://redash:${REDASH_DB_PASSWORD:?REDASH_DB_PASSWORD is required}@postgres:5432/redash
       REDASH_SECRET_KEY: ${REDASH_SECRET_KEY:?REDASH_SECRET_KEY is required}
       REDASH_COOKIE_SECRET: ${REDASH_COOKIE_SECRET:?REDASH_COOKIE_SECRET is required}
       PYTHONUNBUFFERED: "1"
@@ -152,7 +152,7 @@ services:
       # Disable public dashboards unless explicitly approved per instance.
       GF_FEATURE_TOGGLES_ENABLE: ""
       GF_DATABASE_TYPE: postgres
-      GF_DATABASE_HOST: redash-postgres:5432
+      GF_DATABASE_HOST: postgres:5432
       GF_DATABASE_NAME: grafana
       GF_DATABASE_USER: grafana
       GF_DATABASE_PASSWORD: ${GRAFANA_DB_PASSWORD:?GRAFANA_DB_PASSWORD is required}

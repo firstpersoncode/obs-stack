@@ -54,7 +54,7 @@ Images are version pinned in `compose.yaml`. Do not replace pinned versions with
 
 Persistent state is stored in named Docker volumes:
 
-- `redash_postgres_data`
+- `postgres_data`
 - `grafana_data`
 - `prometheus_data`
 - `loki_data`
@@ -68,7 +68,7 @@ Do not delete, recreate, or migrate persistent volumes as a troubleshooting shor
 
 | Compose service | Purpose | Host binding |
 | --- | --- | --- |
-| `redash-postgres` | Shared PostgreSQL instance containing the Redash metadata database and local `appdb` | `127.0.0.1:5433` |
+| `postgres` | Shared PostgreSQL instance containing the Redash metadata database and local `appdb` | `127.0.0.1:5433` |
 | `redis` | Redash cache and queue backend, also available for local application caching and queues | `127.0.0.1:6380` |
 | `cloudbeaver` | Browser based database UI | No direct host port, accessed through Nginx |
 | `redash-init` | One shot Redash database initialization | Internal only |
@@ -103,7 +103,7 @@ When troubleshooting a path or redirect issue, inspect both the upstream applica
 
 ### 3.4 PostgreSQL and database access
 
-There is one PostgreSQL container, `redash-postgres`, with two logical databases:
+There is one PostgreSQL container, `postgres`, with two logical databases:
 
 - `redash`, used for Redash metadata.
 - `appdb`, the local application database initialized by `database/postgres/init-appdb.sh`.

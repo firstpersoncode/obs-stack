@@ -11,7 +11,7 @@
 #   docker compose --env-file .env -f compose.yaml -f deploy/dev/compose.yaml up -d
 
 services:
-  redash-postgres:
+  postgres:
     environment:
       POSTGRES_USER: redash
       POSTGRES_PASSWORD: ${REDASH_DB_PASSWORD}
@@ -65,7 +65,7 @@ services:
       REDASH_HOST: http://localhost:5000
       REDASH_LOG_LEVEL: INFO
       REDASH_REDIS_URL: redis://redis:6379/0
-      REDASH_DATABASE_URL: postgresql://redash:${REDASH_DB_PASSWORD}@redash-postgres:5432/redash
+      REDASH_DATABASE_URL: postgresql://redash:${REDASH_DB_PASSWORD}@postgres:5432/redash
       REDASH_SECRET_KEY: ${REDASH_SECRET_KEY}
       REDASH_COOKIE_SECRET: ${REDASH_COOKIE_SECRET}
       REDASH_PROXIES_COUNT: 1
@@ -79,7 +79,7 @@ services:
       SCRIPT_NAME: /redash
       REDASH_LOG_LEVEL: INFO
       REDASH_REDIS_URL: redis://redis:6379/0
-      REDASH_DATABASE_URL: postgresql://redash:${REDASH_DB_PASSWORD}@redash-postgres:5432/redash
+      REDASH_DATABASE_URL: postgresql://redash:${REDASH_DB_PASSWORD}@postgres:5432/redash
       REDASH_SECRET_KEY: ${REDASH_SECRET_KEY}
       REDASH_COOKIE_SECRET: ${REDASH_COOKIE_SECRET}
       REDASH_PROXIES_COUNT: 1
@@ -91,7 +91,7 @@ services:
       REDASH_HOST: http://localhost:5000
       REDASH_LOG_LEVEL: INFO
       REDASH_REDIS_URL: redis://redis:6379/0
-      REDASH_DATABASE_URL: postgresql://redash:${REDASH_DB_PASSWORD}@redash-postgres:5432/redash
+      REDASH_DATABASE_URL: postgresql://redash:${REDASH_DB_PASSWORD}@postgres:5432/redash
       REDASH_SECRET_KEY: ${REDASH_SECRET_KEY}
       REDASH_COOKIE_SECRET: ${REDASH_COOKIE_SECRET}
       REDASH_PROXIES_COUNT: 1
@@ -104,7 +104,7 @@ services:
       REDASH_HOST: http://localhost:5000
       REDASH_LOG_LEVEL: INFO
       REDASH_REDIS_URL: redis://redis:6379/0
-      REDASH_DATABASE_URL: postgresql://redash:${REDASH_DB_PASSWORD}@redash-postgres:5432/redash
+      REDASH_DATABASE_URL: postgresql://redash:${REDASH_DB_PASSWORD}@postgres:5432/redash
       REDASH_SECRET_KEY: ${REDASH_SECRET_KEY}
       REDASH_COOKIE_SECRET: ${REDASH_COOKIE_SECRET}
       REDASH_PROXIES_COUNT: 1
@@ -120,7 +120,7 @@ services:
       GF_SERVER_ROOT_URL: http://127.0.0.1/grafana/
       GF_SERVER_SERVE_FROM_SUB_PATH: "true"
       GF_DATABASE_TYPE: postgres
-      GF_DATABASE_HOST: redash-postgres:5432
+      GF_DATABASE_HOST: postgres:5432
       GF_DATABASE_NAME: grafana
       GF_DATABASE_USER: grafana
       GF_DATABASE_PASSWORD: ${GRAFANA_DB_PASSWORD:-change_me}
