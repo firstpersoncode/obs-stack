@@ -1,4 +1,17 @@
 services:
+  postgres:
+    environment:
+      POSTGRES_USER: redash
+      POSTGRES_DB: redash
+      WALG_FILE_PREFIX: /var/lib/postgresql/backups
+      WALG_COMPRESSION_METHOD: lz4
+      WALG_S3_PREFIX: ''
+      AWS_ENDPOINT: ''
+      AWS_REGION: ''
+      AWS_S3_FORCE_PATH_STYLE: ''
+  cloudbeaver:
+    environment:
+      CLOUDBEAVER_ROOT_URI: /cloudbeaver/
   wal-g-backup:
     environment:
       PGHOST: postgres

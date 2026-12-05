@@ -27,5 +27,97 @@ services:
         limits:
           cpus: '1.00'
           memory: 512M
+  loki:
+    image: grafana/loki:3.3.2
+    command:
+    - -config.file=/etc/loki/loki-config.yaml
+    volumes:
+    - loki_data:/loki
+    configs:
+    - source: loki_config
+      target: /etc/loki/loki-config.yaml
+    networks:
+    - obs
+    healthcheck:
+      test:
+      - CMD-SHELL
+      - wget -qO- http://localhost:3100/ready || exit 1
+      interval: 15s
+      timeout: 5s
+      retries: 10
+    deploy:
+      replicas: 1
+      placement:
+        constraints:
+        - node.role == manager
+      restart_policy:
+        condition: on-failure
+      resources:
+        limits:
+          cpus: '1.00'
+          memory: 512M
+  prometheus:
+    image: prom/prometheus:v2.55.1
+    command:
+    - --config.file=/etc/prometheus/prometheus.yml
+    - --storage.tsdb.path=/prometheus
+    - --storage.tsdb.retention.time=7d
+    - --web.listen-address=0.0.0.0:9090
+    - --web.route-prefix=/prometheus
+    - --web.external-url=${PROMETHEUS_EXTERNAL_URL:-http://127.0.0.1/prometheus/}
+    volumes:
+    - prometheus_data:/prometheus
+    - ${STACK_ROOT:-.}/apps/grafana/rules:/etc/prometheus/rules:ro
+    configs:
+    - source: prometheus_yml
+      target: /etc/prometheus/prometheus.yml
+    networks:
+    - obs
+    healthcheck:
+      test:
+      - CMD-SHELL
+      - wget -qO- http://localhost:9090/prometheus/-/healthy || exit 1
+      interval: 15s
+      timeout: 5s
+      retries: 5
+    deploy:
+      replicas: 1
+      placement:
+        constraints:
+        - node.role == manager
+      restart_policy:
+        condition: on-failure
+      resources:
+        limits:
+          cpus: '1.00'
+          memory: 1024M
+  node-exporter:
+    image: prom/node-exporter:v1.8.2
+    command:
+    - --path.rootfs=/host
+    - --collector.textfile.directory=/var/lib/node_exporter/textfile_collector
+    volumes:
+    - /:/host:ro,rslave
+    - ${STACK_ROOT:-.}/data/walg-backup:/var/lib/node_exporter/textfile_collector:ro
+    networks:
+    - obs
+    deploy:
+      mode: global
+      restart_policy:
+        condition: on-failure
+      resources:
+        limits:
+          cpus: '0.25'
+          memory: 128M
 volumes:
   grafana_data: null
+  alloy_data: null
+  loki_data: null
+  prometheus_data: null
+configs:
+  alloy_config:
+    file: ${STACK_ROOT:-.}/apps/grafana/config.alloy
+  loki_config:
+    file: ${STACK_ROOT:-.}/apps/grafana/loki-config.yaml
+  prometheus_yml:
+    file: ${STACK_ROOT:-.}/apps/grafana/prometheus.swarm.yml

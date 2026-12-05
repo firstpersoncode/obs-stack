@@ -9,8 +9,8 @@ services:
     volumes:
     - ${STACK_ROOT:-.}/apps/portal:/usr/share/nginx/html/portal:ro
     - ${STACK_ROOT:-.}/apps/grafana/${OBS_ENV:-dev}/nginx.conf:/etc/nginx/apps/grafana.conf:ro
-    - ${STACK_ROOT:-.}/apps/cloud-beaver/${OBS_ENV:-dev}/nginx.conf:/etc/nginx/apps/cloudbeaver.conf:ro
-    - ${STACK_ROOT:-.}/apps/redisinsight/${OBS_ENV:-dev}/nginx.conf:/etc/nginx/apps/redisinsight.conf:ro
+    - ${STACK_ROOT:-.}/apps/database/${OBS_ENV:-dev}/nginx.conf:/etc/nginx/apps/database.conf:ro
+    - ${STACK_ROOT:-.}/apps/redis/${OBS_ENV:-dev}/nginx.conf:/etc/nginx/apps/redis.conf:ro
     - ${STACK_ROOT:-.}/apps/redash/${OBS_ENV:-dev}/nginx.conf:/etc/nginx/apps/redash.conf:ro
     - ${STACK_ROOT:-.}/apps/portal/${OBS_ENV:-dev}/nginx.conf:/etc/nginx/apps/portal.conf:ro
     configs:

@@ -29,5 +29,27 @@ services:
         limits:
           cpus: '0.50'
           memory: 256M
+  redisinsight:
+    image: redis/redisinsight:3.8.0
+    volumes:
+    - redisinsight_data:/data
+    networks:
+    - obs
+    healthcheck:
+      test:
+      - CMD-SHELL
+      - wget -qO- http://127.0.0.1:5540/redisinsight/api/health/ || exit 1
+      interval: 15s
+      timeout: 5s
+      retries: 10
+    deploy:
+      replicas: 1
+      restart_policy:
+        condition: on-failure
+      resources:
+        limits:
+          cpus: ${REDISINSIGHT_CPU_LIMIT:-0.50}
+          memory: ${REDISINSIGHT_MEM_LIMIT:-512M}
 volumes:
   redis_data: null
+  redisinsight_data: null
