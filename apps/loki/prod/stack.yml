@@ -32,4 +32,4 @@ volumes:
   loki_data: null
 configs:
   loki_config:
-    file: ../loki-config.yaml
+    file: ${STACK_ROOT:-.}/apps/loki/loki-config.yaml

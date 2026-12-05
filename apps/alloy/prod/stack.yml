@@ -26,4 +26,4 @@ volumes:
   alloy_data: null
 configs:
   alloy_config:
-    file: ../config.alloy
+    file: ${STACK_ROOT:-.}/apps/alloy/config.alloy
