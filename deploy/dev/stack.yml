@@ -1,14 +1,14 @@
 # obs-stack — Docker Swarm stack (multi-machine / single-node-swarm)
 # -----------------------------------------------------------------
-# Swarm-mode deployment. Compose mode remains supported via Makefile (ENV=dev|prod).
+# Swarm is the ONLY deployment mode. No Compose mode exists.
 #
 # Deploy (single-node manager, local test):
 #   docker swarm init   # once
-#   make swarm-up ENV_FILE=.env
+#   make up ENV=dev ENV_FILE=.env
 #
 # Direct:
 #   set -a && . ./.env && set +a
-#   STACK_ROOT=$(pwd) docker stack deploy --prune -c swarm/stack.yml obs-stack
+#   STACK_ROOT=$(pwd) docker stack deploy --prune -c deploy/dev/stack.yml obs-stack
 #
 # Notes:
 # - No container_name (Swarm assigns task names).
@@ -198,7 +198,7 @@ services:
           memory: ${REDISINSIGHT_MEM_LIMIT:-512M}
 
   # Bootstrap job: run once after postgres+redis healthy.
-  # Swarm ignores depends_on; run via `make swarm-bootstrap` before/after deploy.
+  # Swarm ignores depends_on; run via `make bootstrap` before/after deploy.
   redash-init:
     image: redash/redash:26.9.0
     command: create_db

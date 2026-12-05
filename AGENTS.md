@@ -86,7 +86,7 @@ The Swarm stack currently publishes several service ports directly on loopback i
 
 ### 3.3 Request routing
 
-Nginx config is selected by deployment profile: `deploy/dev/nginx.conf` for local dev (base compose default, `NGINX_CONF` override) and `deploy/prod/nginx.conf` for the production override. Use `make` with `ENV=dev|prod` as the normal entrypoint (see `README.md`). The gateway listens on port 80 in dev; production terminates TLS on 80/443 per the production override.
+Nginx config is selected by deployment profile: `deploy/dev/nginx.conf` for dev and `deploy/prod/nginx.conf` for production. Config is mounted via the Swarm `nginx_conf` config. Use `make` with `ENV=dev|prod` as the normal entrypoint (see `README.md`). The gateway listens on port 80 in dev; production terminates TLS on 80/443 per the production override.
 
 | Local path | Backend |
 | --- | --- |
@@ -177,63 +177,64 @@ Important existing configuration behavior to preserve and verify when touching d
 
 ## 5. Local Development Workflow
 
-Use the repository's Compose file and documented setup. Do not invent a separate orchestration method.
+Use the repository's Swarm stack file and documented setup. Do not invent a separate orchestration method.
 
 Initial setup:
 
 ```bash
 cp .env.example .env
+docker swarm init
 ```
 
 Edit `.env` and replace all placeholder secrets before starting services.
 
-Validate Compose configuration:
+Validate Swarm stack configuration:
 
 ```bash
-docker compose config
+make config ENV=dev
 ```
 
 Start the stack:
 
 ```bash
-docker compose up -d
+make up ENV=dev
 ```
 
 Inspect service state:
 
 ```bash
-docker compose ps
+make ps ENV=dev
 ```
 
 Inspect logs for a specific service:
 
 ```bash
-docker compose logs --tail=100 <service>
+docker service logs --tail=100 obs-stack_<service>
 ```
 
 Stop services without deleting persistent volumes:
 
 ```bash
-docker compose down
+make down ENV=dev
 ```
 
-Do not use `docker compose down -v` unless the user explicitly authorizes deletion of all project volumes and understands that it destroys persisted service data.
+Do not remove volumes unless the user explicitly authorizes deletion of all project volumes and understands that it destroys persisted service data.
 
 For any additional command, first verify it against the installed tool, service image, repository scripts, or official documentation. Do not assume a command exists inside a minimal container image.
 
 ## 6. Operational Verification
 
-Choose checks appropriate to the change. At minimum, validate Compose syntax for Compose changes:
+Choose checks appropriate to the change. At minimum, validate Swarm stack syntax for stack changes:
 
 ```bash
-docker compose config
+make config ENV=dev
 ```
 
 After starting or changing services, inspect:
 
 ```bash
-docker compose ps
-docker compose logs --tail=100 <affected-service>
+make ps ENV=dev
+docker service logs --tail=100 obs-stack_<affected-service>
 ```
 
 The following host endpoints are configured by the current Compose and Nginx configuration:
@@ -333,7 +334,7 @@ There is no verified application package manager, application build, or conventi
 
 For infrastructure changes:
 
-1. Run `docker compose config` when Compose is available.
+1. Run `make config ENV=dev` to validate Swarm stack syntax.
 2. Validate changed YAML, JSON, Alloy, Prometheus, Loki, Nginx, or shell configuration with the relevant installed validator where available.
 3. Start or reload only the affected services when safe and authorized.
 4. Inspect container health and logs.
@@ -402,7 +403,7 @@ These rules are non-negotiable. Violation of any rule is a task failure.
 - No task may be marked `done` without QA review (`agent-qa` must verify against acceptance criteria).
 - The engineer agent MUST request review via `kanban_request_review` before marking done.
 - QA must independently verify:
-  - Compose config validates (`docker compose config`)
+  - Swarm stack config validates (`make config ENV=dev`)
   - All affected services start and are healthy
   - CI checks pass on the pull request
   - No secrets or credentials are exposed
