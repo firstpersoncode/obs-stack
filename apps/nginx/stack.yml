@@ -46,4 +46,4 @@ services:
           memory: 256M
 configs:
   nginx_conf:
-    file: ./nginx.conf
+    file: ${STACK_ROOT:-.}/apps/nginx/${OBS_ENV:-dev}/nginx.conf
