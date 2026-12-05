@@ -6,7 +6,7 @@ configuration changes.
 ## Source of truth
 
 - **Git is the source of truth** for stack configuration (`deploy/dev/stack.yml`,
-  `deploy/prod/stack.yml`, `config/**`, `Makefile`, `.env.example`).
+  `deploy/prod/stack.yml`, `apps/**`, `Makefile`, `.env.example`).
 - **The target host owns runtime secrets** in a secure env file outside the repo
   (default path convention: `/secure/obs-stack.env`, mode `0600`). Secrets are
   never committed to Git and are not copied into CI.
@@ -22,7 +22,7 @@ configuration changes.
 - manual `workflow_dispatch`
 
 **Path filters** (runs only when config may be affected):
-`deploy/**`, `config/**`, `Makefile`, `.env.example`,
+`deploy/**`, `apps/**`, `Makefile`, `.env.example`,
 `.github/workflows/**`
 
 **Jobs**
@@ -46,7 +46,7 @@ production config branch.
 
 **Triggers**
 - `push` to `main` when tracked config paths change (this is the auto-deploy on
-  merge): `deploy/**`, `config/**`, `Makefile`, `.env.example`.
+  merge): `deploy/**`, `apps/**`, `Makefile`, `.env.example`.
 - manual `workflow_dispatch` with inputs:
   - `ref` — git ref/SHA/tag to deploy (default `main`; set to a known-good SHA
     for rollback).
@@ -113,7 +113,7 @@ app secrets remain managed outside Git (Docker secrets / host secret manager).
    - (Recommended) require PR review + passing `Validate` checks before merge to `main`.
    - (Recommended) restrict `production` environment to `main`.
 3. **Verify**
-   - Open a PR touching `deploy/**` or `config/**` and confirm `Validate` runs.
+   - Open a PR touching `deploy/**` or `apps/**` and confirm `Validate` runs.
    - Merge to `main` and confirm `Deploy` runs and host converges.
    - Run `Deploy` manually with a known-good `ref` to confirm rollback path.
 

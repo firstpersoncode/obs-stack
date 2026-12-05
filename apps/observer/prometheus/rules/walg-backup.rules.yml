@@ -52,7 +52,7 @@ groups:
           description: >-
             The WAL-G metrics exporter for target "{{ $labels.target }}" reports
             obs_backup_success=0. WAL-G backup-list could not be collected.
-            Check WAL-G config/access, backup target permissions, and exporter logs.
+            Check WAL-G apps/access, backup target permissions, and exporter logs.
           runbook: "docs/backup-monitoring.md#wal-g-backup-last-run-failed"
 
       # WAL verification failed.

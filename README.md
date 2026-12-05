@@ -48,7 +48,7 @@ Notes:
 ## Grafana Postgres backend
 
 - Grafana uses `GF_DATABASE_TYPE=postgres` (configured in `deploy/dev/stack.yml` and `deploy/prod/stack.yml`) with DB `grafana` and role `grafana`.
-- On a fresh Postgres volume, `config/postgres/init-appdb.sh` creates the `grafana` DB/role idempotently (password from `GRAFANA_DB_PASSWORD`).
+- On a fresh Postgres volume, `apps/postgres/init-appdb.sh` creates the `grafana` DB/role idempotently (password from `GRAFANA_DB_PASSWORD`).
 - Grafana metadata lives in the same Postgres instance as Redash metadata (`postgres`), so Postgres backups (WAL-G) cover both automatically.
 
 ```bash
@@ -144,8 +144,8 @@ Prod profile: TLS gateway 80/443 only, basic auth (defense-in-depth), internal s
 
 - `deploy/dev/stack.yml` — dev Swarm stack definition
 - `deploy/prod/stack.yml` — prod Swarm stack definition + nginx config + env template (Phase A)
-- `config/` — all service configuration files (organized by service)
-- `config/portal/` — static portal (`index.html`, `services.json`)
+- `apps/` — all service configuration files (organized by service)
+- `apps/portal/` — static portal (`index.html`, `services.json`)
 - `Makefile` — `ENV=dev|prod` entrypoint
 
 ## GitOps CI/CD
@@ -157,8 +157,8 @@ Prod profile: TLS gateway 80/443 only, basic auth (defense-in-depth), internal s
 
 ## Ops notes
 
-- CloudBeaver: `http://127.0.0.1/cloudbeaver/` (first-run admin setup). Config in `config/cloud-beaver/`.
+- CloudBeaver: `http://127.0.0.1/cloudbeaver/` (first-run admin setup). Config in `apps/cloud-beaver/`.
 - RedisInsight: `http://127.0.0.1/redisinsight/` (browser Redis UI). On first launch add the local Redis connection manually in the UI: host `redis`, port `6379` (no auth/TLS in this stack). Data persists in the `redisinsight_data` Docker volume.
-- Redash datasource provisioning: `config/redash/provision-redash-datasource.sh` (see script/env vars).
+- Redash datasource provisioning: `apps/redash/provision-redash-datasource.sh` (see script/env vars).
 - DBHub/Redash/Grafana MCP are local Hermes integrations (`~/.hermes/config.yaml`); do not put secrets in git.
-- WAL-G backup monitoring (obs-stack DB backups): `config/observer/walg-exporter/walg_backup_metrics.py` writes `obs_backup_*` metrics to `${WALG_TEXTFILE_DIR:-./data/walg-backup}/walg_backup.prom` (node_exporter textfile collector). Prometheus rules: `config/observer/prometheus/rules/walg-backup.rules.yml`. Grafana dashboard is provisioned from `config/observer/grafana/provisioning/dashboards/` (auto-load on startup). Default target is local; opt-in to software-house-controlled S3/R2 is env-only (`WALG_S3_PREFIX` + credentials) and metrics label can be set via `WALG_BACKUP_TARGET` (no code change). Runbook: `docs/backup-monitoring.md`.
+- WAL-G backup monitoring (obs-stack DB backups): `apps/observer/walg-exporter/walg_backup_metrics.py` writes `obs_backup_*` metrics to `${WALG_TEXTFILE_DIR:-./data/walg-backup}/walg_backup.prom` (node_exporter textfile collector). Prometheus rules: `apps/observer/prometheus/rules/walg-backup.rules.yml`. Grafana dashboard is provisioned from `apps/observer/grafana/provisioning/dashboards/` (auto-load on startup). Default target is local; opt-in to software-house-controlled S3/R2 is env-only (`WALG_S3_PREFIX` + credentials) and metrics label can be set via `WALG_BACKUP_TARGET` (no code change). Runbook: `docs/backup-monitoring.md`.

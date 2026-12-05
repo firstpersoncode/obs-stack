@@ -14,7 +14,7 @@ on:
       - 'deploy/**'
       - 'Makefile'
       - '.env.example'
-      - 'config/**'
+      - 'apps/**'
   workflow_dispatch:
     inputs:
       ref:
