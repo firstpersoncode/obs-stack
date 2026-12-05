@@ -22,7 +22,7 @@ configuration changes.
 - manual `workflow_dispatch`
 
 **Path filters** (runs only when config may be affected):
-`deploy/**`, `config/**`, `gitops/**`, `Makefile`, `.env.example`,
+`deploy/**`, `config/**`, `Makefile`, `.env.example`,
 `.github/workflows/**`
 
 **Jobs**
@@ -46,7 +46,7 @@ production config branch.
 
 **Triggers**
 - `push` to `main` when tracked config paths change (this is the auto-deploy on
-  merge): `compose.yaml`, `deploy/**`, `gitops/**`, `Makefile`, `.env.example`.
+  merge): `deploy/**`, `config/**`, `Makefile`, `.env.example`.
 - manual `workflow_dispatch` with inputs:
   - `ref` — git ref/SHA/tag to deploy (default `main`; set to a known-good SHA
     for rollback).
@@ -96,7 +96,7 @@ Configure secrets in **GitHub → Settings → Environments → `production`**
 **Swarm / multi-machine (future, t_34f72dcc):** when Swarm mode is enabled,
 add Swarm manager SSH/`DOCKER_HOST` access or a Swarm deploy token as
 environment secrets, and switch the deploy step to `docker stack deploy` using
-`gitops/stack.yml`. Keep the same principle: CI holds deploy credentials only;
+`deploy/dev/stack.yml`. Keep the same principle: CI holds deploy credentials only;
 app secrets remain managed outside Git (Docker secrets / host secret manager).
 
 ## Setup checklist (one-time)
@@ -113,7 +113,7 @@ app secrets remain managed outside Git (Docker secrets / host secret manager).
    - (Recommended) require PR review + passing `Validate` checks before merge to `main`.
    - (Recommended) restrict `production` environment to `main`.
 3. **Verify**
-   - Open a PR touching `compose.yaml` or `deploy/**` and confirm `Validate` runs.
+   - Open a PR touching `deploy/**` or `config/**` and confirm `Validate` runs.
    - Merge to `main` and confirm `Deploy` runs and host converges.
    - Run `Deploy` manually with a known-good `ref` to confirm rollback path.
 
@@ -122,7 +122,7 @@ app secrets remain managed outside Git (Docker secrets / host secret manager).
 ### Config validation (local / CI-parity)
 ```bash
 # dev overlay parse
-docker compose --env-file .env.example -f compose.yaml -f deploy/dev/compose.yaml config --quiet
+STACK_ROOT=$PWD docker stack config -c deploy/dev/stack.yml
 
 # prod overlay parse (supply required prod-only guards)
 cp .env.example /tmp/obs-stack-ci.env
@@ -132,7 +132,7 @@ TLS_KEY_PATH=/tmp/tls/privkey.pem
 BASIC_AUTH_HTPASSWD_PATH=/tmp/nginx.htpasswd
 OBS_STACK_PUBLIC_HOST=obs.example.com
 EOF
-docker compose --env-file /tmp/obs-stack-ci.env -f compose.yaml -f deploy/prod/compose.yaml config --quiet
+STACK_ROOT=$PWD docker stack config -c deploy/prod/stack.yml
 ```
 
 ### Merge-to-main triggers deploy (acceptance)
