@@ -37,6 +37,11 @@ services:
     entrypoint: ["/bin/sh", "-c", "mkdir -p /var/lib/postgresql/backups && chown postgres:postgres /var/lib/postgresql/backups && chmod 0750 /var/lib/postgresql/backups"]
     volumes:
       - walg_backups:/var/lib/postgresql/backups
+    deploy:
+      resources:
+        limits:
+          cpus: "0.25"
+          memory: "128M"
     networks: [obs]
 
   postgres:
@@ -70,6 +75,11 @@ services:
       - postgres_data:/var/lib/postgresql/data
       - ./database/postgres/init-appdb.sh:/docker-entrypoint-initdb.d/init-appdb.sh:ro
       - walg_backups:/var/lib/postgresql/backups
+    deploy:
+      resources:
+        limits:
+          cpus: "1.00"
+          memory: "1024M"
     networks: [obs]
     depends_on:
       wal-g-init-perms:
@@ -89,6 +99,11 @@ services:
     volumes:
       - redis_data:/data
       - ./database/redis/redis.conf:/usr/local/etc/redis/redis.conf:ro
+    deploy:
+      resources:
+        limits:
+          cpus: "0.50"
+          memory: "256M"
     networks: [obs]
     healthcheck:
       test: ["CMD", "redis-cli", "ping"]
@@ -105,6 +120,11 @@ services:
       - cloudbeaver_data:/opt/cloudbeaver/workspace
       - ./apps/cloud-beaver/cloudbeaver.conf:/opt/cloudbeaver/conf/cloudbeaver.conf:ro
       - ./apps/cloud-beaver/initial-data-sources.conf:/opt/cloudbeaver/conf/initial-data-sources.conf:ro
+    deploy:
+      resources:
+        limits:
+          cpus: "${CLOUDBEAVER_CPU_LIMIT:-${APP_CPU_LIMIT:-1.00}}"
+          memory: "${CLOUDBEAVER_MEM_LIMIT:-${APP_MEM_LIMIT:-768M}}"
     networks: [obs]
     healthcheck:
       test: ["CMD-SHELL", "wget -qO- http://localhost:8978/cloudbeaver/ || exit 1"]
@@ -119,6 +139,11 @@ services:
     restart: unless-stopped
     volumes:
       - redisinsight_data:/data
+    deploy:
+      resources:
+        limits:
+          cpus: "${REDISINSIGHT_CPU_LIMIT:-${APP_CPU_LIMIT:-0.50}}"
+          memory: "${REDISINSIGHT_MEM_LIMIT:-${APP_MEM_LIMIT:-512M}}"
     networks: [obs]
     depends_on:
       redis:
@@ -140,6 +165,11 @@ services:
         condition: service_healthy
       redis:
         condition: service_healthy
+    deploy:
+      resources:
+        limits:
+          cpus: "${REDASH_INIT_CPU_LIMIT:-${APP_CPU_LIMIT:-0.50}}"
+          memory: "${REDASH_INIT_MEM_LIMIT:-${APP_MEM_LIMIT:-512M}}"
     networks: [obs]
 
   # ---------- Redash server ----------
@@ -155,6 +185,11 @@ services:
         condition: service_healthy
       redis:
         condition: service_healthy
+    deploy:
+      resources:
+        limits:
+          cpus: "${REDASH_SERVER_CPU_LIMIT:-${APP_CPU_LIMIT:-1.00}}"
+          memory: "${REDASH_SERVER_MEM_LIMIT:-${APP_MEM_LIMIT:-1024M}}"
     networks: [obs]
 
   # ---------- Redash worker ----------
@@ -170,6 +205,11 @@ services:
         condition: service_healthy
       redis:
         condition: service_healthy
+    deploy:
+      resources:
+        limits:
+          cpus: "${REDASH_WORKER_CPU_LIMIT:-${APP_CPU_LIMIT:-1.00}}"
+          memory: "${REDASH_WORKER_MEM_LIMIT:-${APP_MEM_LIMIT:-1024M}}"
     networks: [obs]
 
   # ---------- Redash scheduler ----------
@@ -183,6 +223,11 @@ services:
         condition: service_healthy
       redis:
         condition: service_healthy
+    deploy:
+      resources:
+        limits:
+          cpus: "${REDASH_SCHEDULER_CPU_LIMIT:-${APP_CPU_LIMIT:-0.50}}"
+          memory: "${REDASH_SCHEDULER_MEM_LIMIT:-${APP_MEM_LIMIT:-512M}}"
     networks: [obs]
 
   # ---------- Grafana ----------
@@ -193,6 +238,11 @@ services:
     volumes:
       - grafana_data:/var/lib/grafana
       - ./apps/observer/grafana/provisioning:/etc/grafana/provisioning:ro
+    deploy:
+      resources:
+        limits:
+          cpus: "1.00"
+          memory: "512M"
     networks: [obs]
     healthcheck:
       test: ["CMD-SHELL", "wget -qO- http://localhost:3000/api/health || exit 1"]
@@ -209,6 +259,11 @@ services:
       - ./apps/observer/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
       - ./apps/observer/prometheus/rules:/etc/prometheus/rules:ro
       - prometheus_data:/prometheus
+    deploy:
+      resources:
+        limits:
+          cpus: "1.00"
+          memory: "1024M"
     networks: [obs]
     healthcheck:
       test: ["CMD-SHELL", "wget -qO- http://localhost:9090/prometheus/-/healthy || exit 1"]
@@ -231,6 +286,11 @@ services:
       # Default/local target: host dir mounted here. For software-house S3/R2 opt-in
       # the same directory is used (exporter target label/config changes only).
       - ${WALG_TEXTFILE_DIR:-./data/walg-backup}:/var/lib/node_exporter/textfile_collector:ro
+    deploy:
+      resources:
+        limits:
+          cpus: "0.25"
+          memory: "128M"
     networks: [obs]
 
   # ---------- Loki ----------
@@ -242,6 +302,11 @@ services:
     volumes:
       - ./apps/observer/loki/loki-config.yaml:/etc/loki/loki-config.yaml:ro
       - loki_data:/loki
+    deploy:
+      resources:
+        limits:
+          cpus: "1.00"
+          memory: "512M"
     networks: [obs]
     healthcheck:
       test: ["CMD-SHELL", "wget -qO- http://localhost:3100/ready || exit 1"]
@@ -263,6 +328,11 @@ services:
       - ./apps/observer/alloy/config.alloy:/etc/alloy/config.alloy:ro
       - /var/run/docker.sock:/var/run/docker.sock:ro
       - alloy_data:/var/lib/alloy/data
+    deploy:
+      resources:
+        limits:
+          cpus: "0.50"
+          memory: "256M"
     networks: [obs]
     depends_on:
       - loki
@@ -297,6 +367,11 @@ services:
       - postgres_data:/var/lib/postgresql/data:ro
       - walg_backups:/var/lib/postgresql/backups
       - ./apps/walg/backup-loop.sh:/opt/walg/backup-loop.sh:ro
+    deploy:
+      resources:
+        limits:
+          cpus: "0.50"
+          memory: "256M"
     networks: [obs]
     depends_on:
       postgres:
@@ -314,6 +389,11 @@ services:
     image: nginx:1.27-alpine
     container_name: nginx-gateway
     restart: unless-stopped
+    deploy:
+      resources:
+        limits:
+          cpus: "0.25"
+          memory: "128M"
     networks: [obs]
     depends_on:
       - grafana

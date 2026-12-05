@@ -1,0 +1,109 @@
+# cloud-config
+# obs-stack Swarm MANAGER — cloud-init (identical for dev and prod).
+# Rendered by Terraform templatefile(). No secret VALUES are embedded.
+# Installs Docker, initializes Swarm, stores join tokens via instance identity,
+# and bootstraps obs-stack (clone + docker stack deploy) when repo_url is set.
+#
+# Template vars:
+#   hostname, ssh_public_key, admin_cidr, vpc_cidr, advertise_ip,
+#   secret_path, secret_put_script, obs_repo_url, obs_repo_ref, obs_stack_name
+
+hostname: ${hostname}
+fqdn: ${hostname}
+manage_etc_hosts: true
+
+users:
+  - name: deploy
+    groups: [docker, sudo]
+    shell: /bin/bash
+    sudo: "ALL=(ALL) NOPASSWD:ALL"
+    ssh_authorized_keys:
+      - ${ssh_public_key}
+
+package_update: true
+package_upgrade: false
+
+packages:
+  - ufw
+  - curl
+  - ca-certificates
+  - gnupg
+  - lsb-release
+  - jq
+  - git
+  - make
+
+write_files:
+  - path: /etc/ssh/sshd_config.d/99-obs-stack.conf
+    permissions: "0644"
+    content: |
+      PasswordAuthentication no
+      KbdInteractiveAuthentication no
+      PermitRootLogin no
+      PubkeyAuthentication yes
+      AuthenticationMethods publickey
+  - path: /usr/local/bin/obs-secret-put
+    permissions: "0755"
+    content: |
+      #!/usr/bin/env bash
+      set -euo pipefail
+${secret_put_script}
+      obs_secret_put "$1" "$2"
+  - path: /usr/local/bin/obs-bootstrap-stack
+    permissions: "0755"
+    content: |
+      #!/usr/bin/env bash
+      set -euo pipefail
+      REPO_URL="${obs_repo_url}"
+      REPO_REF="${obs_repo_ref}"
+      STACK="${obs_stack_name}"
+      DEST="/opt/obs-stack"
+      if [ -z "$REPO_URL" ]; then
+        echo "obs-bootstrap: OBS_REPO_URL not set; skipping stack bootstrap (Swarm is ready)."
+        exit 0
+      fi
+      if [ ! -d "$DEST/.git" ]; then
+        git clone --depth 1 --branch "$REPO_REF" "$REPO_URL" "$DEST" || git clone "$REPO_URL" "$DEST"
+      fi
+      cd "$DEST"
+      git fetch --all --prune || true
+      git checkout "$REPO_REF" 2>/dev/null || git checkout -B "$REPO_REF" "origin/$REPO_REF" || true
+      export STACK_ROOT="$DEST"
+      # Render/deploy Swarm stack (env comes from /etc/obs-stack/obs-stack.env written by operator/secret-manager).
+      ENV_FILE="/etc/obs-stack/obs-stack.env"
+      if [ ! -f "$ENV_FILE" ]; then
+        echo "# obs-stack runtime env (populate via secret manager / secure delivery)" > "$ENV_FILE"
+        echo "STACK_ROOT=$DEST" >> "$ENV_FILE"
+        chmod 600 "$ENV_FILE"
+      fi
+      set -a; . "$ENV_FILE"; set +a
+      docker stack deploy --prune --resolve-image always -c "$DEST/deploy/swarm/stack.yml" "$STACK"
+      echo "obs-bootstrap: stack deployed ($STACK)"
+
+runcmd:
+  - [ bash, -lc, "systemctl restart ssh || systemctl restart sshd || true" ]
+  - [ bash, -lc, "curl -fsSL https://get.docker.com | sh" ]
+  - [ bash, -lc, "systemctl enable --now docker" ]
+  - [ bash, -lc, "usermod -aG docker deploy" ]
+  # Firewall (defense in depth; provider firewall also enforced)
+  - [ bash, -lc, "ufw default deny incoming" ]
+  - [ bash, -lc, "ufw default allow outgoing" ]
+  - [ bash, -lc, "ufw allow from ${admin_cidr} to any port 22 proto tcp" ]
+  - [ bash, -lc, "ufw allow 80/tcp" ]
+  - [ bash, -lc, "ufw allow 443/tcp" ]
+  - [ bash, -lc, "ufw allow from ${vpc_cidr} to any port 2377 proto tcp" ]
+  - [ bash, -lc, "ufw allow from ${vpc_cidr} to any port 7946 proto tcp" ]
+  - [ bash, -lc, "ufw allow from ${vpc_cidr} to any port 7946 proto udp" ]
+  - [ bash, -lc, "ufw allow from ${vpc_cidr} to any port 4789 proto udp" ]
+  - [ bash, -lc, "ufw --force enable" ]
+  # Initialize Swarm (advertise on configured IP, else auto-detect primary IP)
+  - [ bash, -lc, "set -euo pipefail; ADV='${advertise_ip}'; if [ -z \"$ADV\" ]; then ADV=$(hostname -I | awk '{print $1}'); fi; if ! docker info 2>/dev/null | grep -q 'Swarm: active'; then docker swarm init --advertise-addr \"$ADV\"; fi" ]
+  # Store join tokens in secret backend (no secret values baked in)
+  - [ bash, -lc, "set -euo pipefail; TOKEN=$(docker swarm join-token -q worker); /usr/local/bin/obs-secret-put '${secret_path}/swarm/worker-join-token' \"$TOKEN\"" ]
+  - [ bash, -lc, "set -euo pipefail; MTOKEN=$(docker swarm join-token -q manager); /usr/local/bin/obs-secret-put '${secret_path}/swarm/manager-join-token' \"$MTOKEN\"" ]
+  - [ bash, -lc, "mkdir -p /etc/obs-stack && echo '${hostname}' > /etc/obs-stack/node-role-manager" ]
+  # Bootstrap obs-stack (clone repo + docker stack deploy) — idempotent/no-op when repo_url empty
+  - [ bash, -lc, "/usr/local/bin/obs-bootstrap-stack || echo 'obs-bootstrap: deferred (will retry on next boot/manual run)'" ]
+  - [ bash, -lc, "echo \"obs-stack manager ready $(date -u +%FT%TZ)\" > /var/log/obs-stack-provision.log" ]
+
+final_message: "obs-stack manager provisioned. Swarm initialized. obs-stack bootstrap attempted."

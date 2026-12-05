@@ -46,10 +46,20 @@ services:
       AWS_ENDPOINT: ${AWS_ENDPOINT:-}
       AWS_REGION: ${AWS_REGION:-}
       AWS_S3_FORCE_PATH_STYLE: ${AWS_S3_FORCE_PATH_STYLE:-}
+    deploy:
+      resources:
+        limits:
+          cpus: "1.00"
+          memory: "1024M"
 
   redis:
     # Internal only. No host port publish in production.
     ports: !reset []
+    deploy:
+      resources:
+        limits:
+          cpus: "0.50"
+          memory: "256M"
 
   cloudbeaver:
     # Internal only; accessed through authenticated TLS gateway.
@@ -61,6 +71,11 @@ services:
       CLOUDBEAVER_APP_SUPPORTS_CUSTOM_CONNECTIONS: "false"
       CLOUDBEAVER_APP_PUBLIC_CREDENTIALS_SAVE_ENABLED: "false"
       CLOUDBEAVER_APP_GRANT_CONNECTIONS_ACCESS_TO_ANONYMOUS_TEAM: "false"
+    deploy:
+      resources:
+        limits:
+          cpus: "${CLOUDBEAVER_CPU_LIMIT:-${APP_CPU_LIMIT:-1.00}}"
+          memory: "${CLOUDBEAVER_MEM_LIMIT:-${APP_MEM_LIMIT:-768M}}"
 
   redisinsight:
     # Internal only; accessed through authenticated TLS gateway.
@@ -70,6 +85,11 @@ services:
       RI_ACCEPT_TERMS_AND_CONDITIONS: "true"
       RI_REDIS_HOST: redis
       RI_REDIS_PORT: "6379"
+    deploy:
+      resources:
+        limits:
+          cpus: "${REDISINSIGHT_CPU_LIMIT:-${APP_CPU_LIMIT:-0.50}}"
+          memory: "${REDISINSIGHT_MEM_LIMIT:-${APP_MEM_LIMIT:-512M}}"
 
   wal-g-backup:
     environment:
@@ -83,6 +103,11 @@ services:
       AWS_ENDPOINT: ${AWS_ENDPOINT:-}
       AWS_REGION: ${AWS_REGION:-}
       AWS_S3_FORCE_PATH_STYLE: ${AWS_S3_FORCE_PATH_STYLE:-}
+    deploy:
+      resources:
+        limits:
+          cpus: "0.50"
+          memory: "256M"
 
   redash-server:
     # Internal only; accessed through authenticated TLS gateway.
@@ -100,6 +125,11 @@ services:
       REDASH_ENFORCE_CSRF: "true"
       REDASH_COOKIES_SECURE: "true"
       PYTHONUNBUFFERED: "1"
+    deploy:
+      resources:
+        limits:
+          cpus: "${REDASH_SERVER_CPU_LIMIT:-${APP_CPU_LIMIT:-1.00}}"
+          memory: "${REDASH_SERVER_MEM_LIMIT:-${APP_MEM_LIMIT:-1024M}}"
 
   redash-worker:
     environment:
@@ -110,6 +140,11 @@ services:
       REDASH_SECRET_KEY: ${REDASH_SECRET_KEY:?REDASH_SECRET_KEY is required}
       REDASH_COOKIE_SECRET: ${REDASH_COOKIE_SECRET:?REDASH_COOKIE_SECRET is required}
       PYTHONUNBUFFERED: "1"
+    deploy:
+      resources:
+        limits:
+          cpus: "${REDASH_WORKER_CPU_LIMIT:-${APP_CPU_LIMIT:-1.00}}"
+          memory: "${REDASH_WORKER_MEM_LIMIT:-${APP_MEM_LIMIT:-1024M}}"
 
   redash-scheduler:
     environment:
@@ -120,6 +155,11 @@ services:
       REDASH_SECRET_KEY: ${REDASH_SECRET_KEY:?REDASH_SECRET_KEY is required}
       REDASH_COOKIE_SECRET: ${REDASH_COOKIE_SECRET:?REDASH_COOKIE_SECRET is required}
       PYTHONUNBUFFERED: "1"
+    deploy:
+      resources:
+        limits:
+          cpus: "${REDASH_SCHEDULER_CPU_LIMIT:-${APP_CPU_LIMIT:-0.50}}"
+          memory: "${REDASH_SCHEDULER_MEM_LIMIT:-${APP_MEM_LIMIT:-512M}}"
 
   redash-init:
     environment:
@@ -130,6 +170,11 @@ services:
       REDASH_SECRET_KEY: ${REDASH_SECRET_KEY:?REDASH_SECRET_KEY is required}
       REDASH_COOKIE_SECRET: ${REDASH_COOKIE_SECRET:?REDASH_COOKIE_SECRET is required}
       PYTHONUNBUFFERED: "1"
+    deploy:
+      resources:
+        limits:
+          cpus: "${REDASH_INIT_CPU_LIMIT:-${APP_CPU_LIMIT:-0.50}}"
+          memory: "${REDASH_INIT_MEM_LIMIT:-${APP_MEM_LIMIT:-512M}}"
 
   grafana:
     # Internal only; accessed through authenticated TLS gateway.
@@ -157,6 +202,11 @@ services:
       GF_DATABASE_USER: grafana
       GF_DATABASE_PASSWORD: ${GRAFANA_DB_PASSWORD:?GRAFANA_DB_PASSWORD is required}
       GF_DATABASE_SSL_MODE: disable
+    deploy:
+      resources:
+        limits:
+          cpus: "1.00"
+          memory: "512M"
 
   prometheus:
     # PROTECTED: no host port publish. Not exposed by public nginx profile.
@@ -169,15 +219,30 @@ services:
       - "--web.route-prefix=/prometheus"
       - "--web.external-url=https://${OBS_STACK_PUBLIC_HOST:?OBS_STACK_PUBLIC_HOST is required}/prometheus/"
       - "--web.enable-lifecycle=false"
+    deploy:
+      resources:
+        limits:
+          cpus: "1.00"
+          memory: "1024M"
 
   loki:
     # PROTECTED: no host port publish. Not exposed by public nginx profile.
     ports: !reset []
+    deploy:
+      resources:
+        limits:
+          cpus: "1.00"
+          memory: "512M"
 
   alloy:
     # PROTECTED: no host port publish. Not exposed by public nginx profile.
     ports: !reset []
     # Keep Docker socket read-only; treat as sensitive host access (Phase A review item).
+    deploy:
+      resources:
+        limits:
+          cpus: "0.50"
+          memory: "256M"
 
   nginx:
     # Public entrypoint only. TLS terminates here.
@@ -195,3 +260,8 @@ services:
       interval: 15s
       timeout: 5s
       retries: 5
+    deploy:
+      resources:
+        limits:
+          cpus: "0.25"
+          memory: "128M"

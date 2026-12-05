@@ -1,0 +1,1 @@
+{"Modules":[{"Key":"","Source":"","Dir":"."},{"Key":"manager","Source":"../../providers/hetzner","Dir":"../../providers/hetzner"},{"Key":"manager.cloudinit","Source":"../../modules/cloudinit","Dir":"../../modules/cloudinit"}]}

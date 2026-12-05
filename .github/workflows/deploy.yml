@@ -1,0 +1,85 @@
+# obs-stack — deployment workflow
+#
+# Deploys configuration to a target host when changes land on main.
+# Triggered by:
+#   - push to main touching tracked paths (config changes)
+#   - manual workflow_dispatch (deploy a specific ref, or roll back)
+#
+# The target host holds the real secrets in a secure env file outside the repo
+# (/secure/obs-stack.env by default). CI never receives app secrets; it only
+# needs SSH access to trigger the deploy on the host.
+#
+# Rollback: revert the offending commit on main (auto-redeploys previous
+# config) OR run this workflow manually with an older ref. See docs/rollback.md.
+
+name: Deploy
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'compose.yaml'
+      - 'deploy/**'
+      - 'gitops/**'
+      - 'Makefile'
+      - '.env.example'
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: 'Git ref (SHA/branch/tag) to deploy'
+        required: false
+        default: 'main'
+      env_profile:
+        description: 'Deployment profile'
+        required: true
+        default: 'prod'
+        type: choice
+        options: [dev, prod]
+
+concurrency:
+  group: deploy-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    name: Deploy to target host
+    runs-on: ubuntu-latest
+    environment: production
+    steps:
+      - name: Checkout (for reference; host pulls its own copy)
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.inputs.ref || github.sha }}
+
+      - name: Set up SSH agent
+        uses: webfactory/ssh-agent@v0.9.0
+        with:
+          ssh-private-key: ${{ secrets.DEPLOY_SSH_KEY }}
+
+      - name: Deploy on target host
+        env:
+          DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
+          DEPLOY_USER: ${{ secrets.DEPLOY_USER }}
+          DEPLOY_PATH: ${{ secrets.DEPLOY_PATH }}
+          ENV_FILE: ${{ secrets.DEPLOY_ENV_FILE }}
+          ENV_PROFILE: ${{ github.event.inputs.env_profile || 'prod' }}
+          DEPLOY_REF: ${{ github.event.inputs.ref || github.sha }}
+        run: |
+          set -euo pipefail
+          ssh -o StrictHostKeyChecking=accept-new "${DEPLOY_USER}@${DEPLOY_HOST}" <<EOF
+            set -euo pipefail
+            cd "${DEPLOY_PATH}"
+            git fetch --all --prune
+            git checkout --detach "${DEPLOY_REF}"
+            make up ENV="${ENV_PROFILE}" ENV_FILE="${ENV_FILE}"
+          EOF
+
+      - name: Health check
+        env:
+          DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
+          DEPLOY_USER: ${{ secrets.DEPLOY_USER }}
+          PUBLIC_HOST: ${{ secrets.OBS_STACK_PUBLIC_HOST }}
+        run: |
+          set -euo pipefail
+          ssh -o StrictHostKeyChecking=accept-new "${DEPLOY_USER}@${DEPLOY_HOST}" \
+            "curl -sfk https://${PUBLIC_HOST}/health"
