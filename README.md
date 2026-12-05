@@ -47,12 +47,12 @@ Notes:
 
 ## Grafana Postgres backend
 
-- Grafana uses `GF_DATABASE_TYPE=postgres` (configured in `deploy/dev/compose.yaml` and `deploy/prod/compose.yaml`) with DB `grafana` and role `grafana`.
+- Grafana uses `GF_DATABASE_TYPE=postgres` (configured in `deploy/dev/stack.yml` and `deploy/prod/stack.yml`) with DB `grafana` and role `grafana`.
 - On a fresh Postgres volume, `config/postgres/init-appdb.sh` creates the `grafana` DB/role idempotently (password from `GRAFANA_DB_PASSWORD`).
 - Grafana metadata lives in the same Postgres instance as Redash metadata (`postgres`), so Postgres backups (WAL-G) cover both automatically.
 
 ```bash
-docker compose exec -T postgres pg_dump -U redash -d grafana > grafana-metadata.sql
+docker exec $(docker ps -q -f name=obs-stack_postgres) pg_dump -U redash -d grafana > grafana-metadata.sql
 ```
 
 ### Migration for existing initialized Postgres volumes
@@ -61,12 +61,12 @@ Postgres init scripts only run on an empty data dir. For an existing volume, cre
 
 ```bash
 # set a real password (match GRAFANA_DB_PASSWORD in your env file)
-docker compose exec postgres psql -U redash -d redash -c "CREATE ROLE grafana LOGIN PASSWORD 'REPLACE_ME';"
-docker compose exec postgres psql -U redash -d redash -c "CREATE DATABASE grafana OWNER grafana;"
-docker compose exec postgres psql -U redash -d grafana -c "GRANT ALL ON SCHEMA public TO grafana;"
+docker exec $(docker ps -q -f name=obs-stack_postgres) psql -U redash -d redash -c "CREATE ROLE grafana LOGIN PASSWORD 'REPLACE_ME';"
+docker exec $(docker ps -q -f name=obs-stack_postgres) psql -U redash -d redash -c "CREATE DATABASE grafana OWNER grafana;"
+docker exec $(docker ps -q -f name=obs-stack_postgres) psql -U redash -d grafana -c "GRANT ALL ON SCHEMA public TO grafana;"
 ```
 
-Then add `GRAFANA_DB_PASSWORD` to your env file, apply the updated compose config, and restart Grafana. If you need to preserve existing SQLite-based Grafana state, export/import dashboards/datasources (or use a Grafana DB migration tool) before cutover; a fresh stack starts clean on Postgres.
+Then add `GRAFANA_DB_PASSWORD` to your env file, apply the updated stack config, and restart Grafana. If you need to preserve existing SQLite-based Grafana state, export/import dashboards/datasources (or use a Grafana DB migration tool) before cutover; a fresh stack starts clean on Postgres.
 
 ## WAL-G backups (obs-stack Postgres)
 
@@ -97,13 +97,13 @@ WAL-G backs up the local `postgres` instance (Redash metadata DB + Grafana metad
 
 ```bash
 # confirm sidecar is running and has produced a backup
-docker compose logs --tail=100 wal-g-backup
+docker service logs --tail=100 obs-stack_wal-g-backup
 
 # list base backups
-docker compose exec wal-g-backup wal-g backup-list
+docker exec $(docker ps -q -f name=obs-stack_wal-g-backup) wal-g backup-list
 
 # confirm WAL segments are archived (local target)
-docker compose exec postgres ls /var/lib/postgresql/backups/wal_005 | head
+docker exec $(docker ps -q -f name=obs-stack_postgres) ls /var/lib/postgresql/backups/wal_005 | head
 ```
 
 **Restore test (throwaway instance / PITR)**
@@ -142,15 +142,15 @@ Prod profile: TLS gateway 80/443 only, basic auth (defense-in-depth), internal s
 
 ## Layout
 
-- `compose.yaml` — shared base (no host ports, no env fallbacks)
-- `deploy/dev/` — dev overlay + nginx config
-- `deploy/prod/` — prod overlay + nginx config + env template (Phase A)
+- `deploy/dev/stack.yml` — dev Swarm stack definition
+- `deploy/prod/stack.yml` — prod Swarm stack definition + nginx config + env template (Phase A)
+- `config/` — all service configuration files (organized by service)
 - `config/portal/` — static portal (`index.html`, `services.json`)
 - `Makefile` — `ENV=dev|prod` entrypoint
 
 ## GitOps CI/CD
 
-- `validate.yml` — PR/push gate: validates dev+prod compose config and runs a dev smoke test (path-filtered to config changes).
+- `validate.yml` — PR/push gate: validates dev+prod Swarm stack config and runs a dev smoke test (path-filtered to config changes).
 - `deploy.yml` — deploys to the target host on merge to `main` (or manual `workflow_dispatch` with a specific `ref` for rollback). CI holds only deploy SSH credentials; app secrets stay in a host env file outside the repo.
 - Rollback: revert the bad commit on `main` (auto-redeploy) or re-run Deploy with a known-good `ref`. See `docs/rollback.md`.
 - Pipeline/secrets/setup details: `docs/gitops-pipeline.md`.

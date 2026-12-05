@@ -3,11 +3,11 @@
 # Only the variable file changes between dev and prod.
 
 variable "cloud_provider" {
-  description = "Provider implementation to use: libvirt (dev local VMs), hetzner, aws, azure."
+  description = "Provider implementation to use: libvirt (dev local VMs), hetzner, aws, azure, digitalocean."
   type        = string
   validation {
-    condition     = contains(["libvirt", "hetzner", "aws", "azure"], var.cloud_provider)
-    error_message = "cloud_provider must be one of: libvirt, hetzner, aws, azure."
+    condition     = contains(["libvirt", "hetzner", "aws", "azure", "digitalocean"], var.cloud_provider)
+    error_message = "cloud_provider must be one of: libvirt, hetzner, aws, azure, digitalocean."
   }
 }
 
@@ -154,6 +154,11 @@ variable "digitalocean_vpc_uuid" {
   description = "Existing DO VPC UUID (optional)."
   type        = string
   default     = ""
+}
+variable "digitalocean_image" {
+  description = "DigitalOcean droplet image slug."
+  type        = string
+  default     = "ubuntu-24-04-x64"
 }
 
 # libvirt (dev local VMs)

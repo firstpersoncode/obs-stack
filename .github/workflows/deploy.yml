@@ -18,7 +18,6 @@ on:
       - 'Makefile'
       - '.env.example'
       - 'config/**'
-      - 'config/**'
   workflow_dispatch:
     inputs:
       ref:

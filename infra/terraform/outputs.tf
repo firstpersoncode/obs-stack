@@ -4,12 +4,14 @@ locals {
     [for n in module.hetzner_manager : { id = n.instance_id, public_ip = n.public_ip, private_ip = n.private_ip, hostname = n.hostname, role = n.role }],
     [for n in module.aws_manager : { id = n.instance_id, public_ip = n.public_ip, private_ip = n.private_ip, hostname = n.hostname, role = n.role }],
     [for n in module.azure_manager : { id = n.instance_id, public_ip = n.public_ip, private_ip = n.private_ip, hostname = n.hostname, role = n.role }],
+    [for n in module.digitalocean_manager : { id = n.instance_id, public_ip = n.public_ip, private_ip = n.private_ip, hostname = n.hostname, role = n.role }],
   )
   worker_nodes = concat(
     [for n in module.libvirt_worker : { id = n.instance_id, public_ip = n.public_ip, private_ip = n.private_ip, hostname = n.hostname, role = n.role }],
     [for n in module.hetzner_worker : { id = n.instance_id, public_ip = n.public_ip, private_ip = n.private_ip, hostname = n.hostname, role = n.role }],
     [for n in module.aws_worker : { id = n.instance_id, public_ip = n.public_ip, private_ip = n.private_ip, hostname = n.hostname, role = n.role }],
     [for n in module.azure_worker : { id = n.instance_id, public_ip = n.public_ip, private_ip = n.private_ip, hostname = n.hostname, role = n.role }],
+    [for n in module.digitalocean_worker : { id = n.instance_id, public_ip = n.public_ip, private_ip = n.private_ip, hostname = n.hostname, role = n.role }],
   )
 }
 

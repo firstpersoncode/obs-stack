@@ -5,8 +5,8 @@ configuration changes.
 
 ## Source of truth
 
-- **Git is the source of truth** for stack configuration (`compose.yaml`,
-  `deploy/**`, `gitops/**`, `Makefile`, `.env.example`).
+- **Git is the source of truth** for stack configuration (`deploy/dev/stack.yml`,
+  `deploy/prod/stack.yml`, `config/**`, `Makefile`, `.env.example`).
 - **The target host owns runtime secrets** in a secure env file outside the repo
   (default path convention: `/secure/obs-stack.env`, mode `0600`). Secrets are
   never committed to Git and are not copied into CI.
@@ -22,21 +22,19 @@ configuration changes.
 - manual `workflow_dispatch`
 
 **Path filters** (runs only when config may be affected):
-`compose.yaml`, `deploy/**`, `gitops/**`, `Makefile`, `.env.example`,
+`deploy/**`, `config/**`, `gitops/**`, `Makefile`, `.env.example`,
 `.github/workflows/**`
 
 **Jobs**
 1. `validate-compose`
-   - `docker compose ... config --quiet` for **dev** overlay
-     (`compose.yaml + deploy/dev/compose.yaml`) using `.env.example`.
-   - `docker compose ... config --quiet` for **prod** overlay
-     (`compose.yaml + deploy/prod/compose.yaml`) using `.env.example` plus dummy
+   - `docker stack config` for **dev** stack (`deploy/dev/stack.yml`) using `.env.example`.
+   - `docker stack config` for **prod** stack (`deploy/prod/stack.yml`) using `.env.example` plus dummy
      required prod-only values (`TLS_CERT_PATH`, `TLS_KEY_PATH`,
      `BASIC_AUTH_HTPASSWD_PATH`, `OBS_STACK_PUBLIC_HOST`) so `${VAR:?}` guards
      are satisfied during parse-only validation. No real secrets are used.
    - YAML lint (yamllint).
 2. `smoke-test` (runs after validation)
-   - Boots the dev stack (`docker compose -f compose.yaml -f deploy/dev/compose.yaml up -d`).
+   - Boots the dev stack (`docker stack deploy -c deploy/dev/stack.yml obs-stack`).
    - Waits for services to become running.
    - Probes key endpoints (Redash, Grafana, Prometheus, Loki, nginx gateway).
    - Tears down with `down -v` (ephemeral CI runner only).
