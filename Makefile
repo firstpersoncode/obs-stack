@@ -7,30 +7,31 @@ ARGS ?=
 
 ifeq ($(ENV),dev)
   ENV_FILE_EFFECTIVE := $(if $(strip $(ENV_FILE)),$(ENV_FILE),.env)
-  COMPOSE_FILES := -f compose.yaml -f deploy/dev/compose.yaml
-  PROFILE_NOTE := dev (compose.yaml + deploy/dev/compose.yaml)
+  STACK_FILE := deploy/dev/stack.yml
+  PROFILE_NOTE := dev (deploy/dev/stack.yml)
 else ifeq ($(ENV),prod)
   ENV_FILE_EFFECTIVE := $(ENV_FILE)
-  COMPOSE_FILES := -f compose.yaml -f deploy/prod/compose.yaml
-  PROFILE_NOTE := prod (compose.yaml + deploy/prod/compose.yaml)
+  STACK_FILE := deploy/prod/stack.yml
+  PROFILE_NOTE := prod (deploy/prod/stack.yml)
 else
   $(error Invalid ENV='$(ENV)'. Use ENV=dev or ENV=prod)
 endif
 
-COMPOSE := docker compose --env-file $(ENV_FILE_EFFECTIVE) $(COMPOSE_FILES)
-STACK_ROOT ?= $(CURDIR)
-SWARM_STACK ?= obs-stack
-SWARM_FILES := -c swarm/stack.yml
+STACK_NAME ?= obs-stack
 
-.PHONY: help up down ps logs config compose _check-env swarm-init swarm-config swarm-up swarm-bootstrap swarm-down swarm-ps swarm-logs
+.PHONY: help up down ps logs config swarm-init swarm-bootstrap swarm-down
 
 help:
-	@echo "obs-stack compose entrypoint"
+	@echo "obs-stack entrypoint (Docker Swarm)"
 	@echo ""
 	@echo "Usage:"
-	@echo "  make up [ENV=dev|prod] [ENV_FILE=path] [ARGS=\"...\"]"
-	@echo "  make down|ps|logs|config [ENV=dev|prod] [ENV_FILE=path] [ARGS=\"...\"]"
-	@echo "  make compose [ENV=dev|prod] [ENV_FILE=path] ARGS=\"<docker compose args>\""
+	@echo "  make up [ENV=dev|prod] [ENV_FILE=path]     Deploy stack via Swarm"
+	@echo "  make down [ENV=dev|prod]                   Remove stack"
+	@echo "  make ps [ENV=dev|prod]                    Show stack services"
+	@echo "  make logs [ENV=dev|prod]                  Show service logs"
+	@echo "  make config [ENV=dev|prod] [ENV_FILE=path] Validate stack config"
+	@echo "  make swarm-init                           Initialize Swarm (once)"
+	@echo "  make swarm-bootstrap [ENV_FILE=path]      One-shot Redash DB init"
 	@echo ""
 	@echo "Defaults:"
 	@echo "  ENV=dev"
@@ -43,7 +44,6 @@ help:
 	@echo "  make config ENV=prod ENV_FILE=/secure/path/obs-stack.env"
 	@echo "  make up ENV=prod ENV_FILE=/secure/path/obs-stack.env"
 	@echo "  make down ENV=prod ENV_FILE=/secure/path/obs-stack.env"
-	@echo "  make compose ENV=dev ARGS=\"logs -f nginx\""
 
 _check-env:
 	@if [ "$(ENV)" = "prod" ] && [ -z "$(strip $(ENV_FILE_EFFECTIVE))" ]; then \
@@ -64,60 +64,53 @@ _check-env:
 	@echo "==> ENV_FILE=$(ENV_FILE_EFFECTIVE)"
 
 up: _check-env
-	$(COMPOSE) up -d $(ARGS)
+	@set -a && . $(ENV_FILE_EFFECTIVE) && set +a && \
+	STACK_ROOT=$(CURDIR) docker stack deploy --prune --resolve-image always -c $(STACK_FILE) $(STACK_NAME)
+	@echo "==> Stack deployed. Run: make swarm-bootstrap ENV_FILE=$(ENV_FILE_EFFECTIVE)  (first deploy only)"
 
-down: _check-env
-	$(COMPOSE) down $(ARGS)
+down:
+	docker stack rm $(STACK_NAME)
+	@echo "==> Stack removal requested. Volumes preserved."
 
-ps: _check-env
-	$(COMPOSE) ps $(ARGS)
+ps:
+	docker stack services $(STACK_NAME)
+	@echo "---"
+	docker stack ps $(STACK_NAME) --no-trunc
 
-logs: _check-env
-	$(COMPOSE) logs -f --tail=100 $(ARGS)
+logs:
+	@echo "Usage: docker service logs -f --tail=100 $(STACK_NAME)_<service>"
 
 config: _check-env
-	$(COMPOSE) config $(ARGS)
-
-compose: _check-env
-	$(COMPOSE) $(ARGS)
+	@set -a && . $(ENV_FILE_EFFECTIVE) && set +a && \
+	STACK_ROOT=$(CURDIR) docker stack config -c $(STACK_FILE)
 
 swarm-init:
 	docker swarm init || true
 	@echo "==> Swarm initialized (or already active). For workers: docker swarm join-token worker"
 
-swarm-config: _check-env
-	@echo "==> Rendering Swarm stack config (STACK_ROOT=$(STACK_ROOT))"
-	@set -a && . $(ENV_FILE_EFFECTIVE) && set +a && STACK_ROOT=$(STACK_ROOT) docker stack config $(SWARM_FILES)
-
-swarm-up: _check-env
-	@echo "==> Deploying Swarm stack '$(SWARM_STACK)' (STACK_ROOT=$(STACK_ROOT))"
-	@set -a && . $(ENV_FILE_EFFECTIVE) && set +a && STACK_ROOT=$(STACK_ROOT) docker stack deploy --prune --resolve-image always $(SWARM_FILES) $(SWARM_STACK)
-	@echo "==> Stack submitted. Run: make swarm-bootstrap ENV_FILE=$(ENV_FILE_EFFECTIVE)  (first deploy only, idempotent)"
-	@echo "==> Check: make swarm-ps"
-
 swarm-bootstrap: _check-env
 	@echo "==> Running one-shot Redash DB init on swarm network (idempotent)"
 	@set -a && . $(ENV_FILE_EFFECTIVE) && set +a && \
-	NET=$$(docker network ls --filter name=$(SWARM_STACK)_obs -q | head -1) && \
-	if [ -z "$$NET" ]; then echo "ERROR: network $(SWARM_STACK)_obs not found. Run make swarm-up first." >&2; exit 2; fi && \
+	NET=$$(docker network ls --filter name=$(STACK_NAME)_obs -q | head -1) && \
+	if [ -z "$$NET" ]; then echo "ERROR: network $(STACK_NAME)_obs not found. Run make up first." >&2; exit 2; fi && \
 	docker run --rm --network $$NET \
 	  -e REDASH_LOG_LEVEL=INFO \
 	  -e REDASH_REDIS_URL=redis://redis:6379/0 \
-	  -e REDASH_DATABASE_URL="postgresql://$${REDASH_DB_USER:-redash}:$${REDASH_DB_PASSWORD:-change_me}@postgres:5432/$${REDASH_DB_NAME:-redash}" \
+	  -e REDASH_DATABASE_URL="postgresql://$${REDASH_DB_USER:-redash}@$${REDASH_DB_PASSWORD:-change_me}@postgres:5432/$${REDASH_DB_NAME:-redash}" \
 	  -e REDASH_SECRET_KEY="$${REDASH_SECRET_KEY:-change_me}" \
 	  -e REDASH_COOKIE_SECRET="$${REDASH_COOKIE_SECRET:-change_me}" \
 	  redash/redash:26.9.0 create_db || true
 	@echo "==> Bootstrap done (errors above are expected if DB already initialized)."
 
 swarm-down:
-	docker stack rm $(SWARM_STACK)
+	docker stack rm $(STACK_NAME)
 	@echo "==> Stack removal requested. Volumes preserved."
 
 swarm-ps:
-	docker stack services $(SWARM_STACK)
+	docker stack services $(STACK_NAME)
 	@echo "---"
-	docker stack ps $(SWARM_STACK) --no-trunc
+	docker stack ps $(STACK_NAME) --no-trunc
 
 swarm-logs:
-	@echo "Usage: docker service logs -f --tail=100 $(SWARM_STACK)_<service>"
-	@docker stack services $(SWARM_STACK) --format '{{.Name}}'
+	@echo "Usage: docker service logs -f --tail=100 $(STACK_NAME)_<service>"
+	@docker stack services $(STACK_NAME) --format '{{.Name}}'
