@@ -1,2 +1,0 @@
-# Copy to terraform.tfvars (DO NOT COMMIT real tokens).
-hcloud_token = "hc_..."
