@@ -2,7 +2,7 @@
 
 Repository specific engineering instructions for `firstpersoncode/obs-stack`.
 
-This repository provisions a local development data and observability stack for Hermes agents. These instructions describe the architecture and operational constraints verified in the repository. For Hermes agent roles, collaboration, profile configuration, MCP authentication, and project workflow, follow `.hermes.md`. Notion remains the source of truth for approved project requirements and decisions.
+This repository provisions a Docker Swarm based Platform-as-a-Service (PaaS) for client applications with built-in observability, analytics, and infrastructure services. These instructions describe the architecture and operational constraints verified in the repository. For Hermes agent roles, collaboration, profile configuration, MCP authentication, and project workflow, follow `.hermes.md`. Notion remains the source of truth for approved project requirements and decisions.
 
 ## 1. Project Purpose and Scope
 
@@ -69,7 +69,7 @@ Do not delete, recreate, or migrate persistent volumes as a troubleshooting shor
 | Compose service | Purpose | Host binding |
 | --- | --- | --- |
 | `postgres` | Shared PostgreSQL instance containing the Redash metadata database and local `appdb` | `127.0.0.1:5433` |
-| `redis` | Redash cache and queue backend, also available for local application caching and queues | `127.0.0.1:6380` |
+| `redis` | Redash cache and queue backend, also available for application caching and queues on any node | `127.0.0.1:6380` |
 | `cloudbeaver` | Browser based database UI | No direct host port, accessed through Nginx |
 | `redash-init` | One shot Redash database initialization | Internal only |
 | `redash-server` | Redash web application | `127.0.0.1:5000` |
@@ -120,7 +120,7 @@ Do not grant write privileges to `app_ro`, use an administrative database accoun
 
 Redis is a single instance defined in `deploy/{dev,prod}/stack.yml`, configured by `database/redis/redis.conf`.
 
-Current configuration enables append only persistence, uses a 256 MB memory limit with `allkeys-lru`, and binds inside the container. The host port is published only on loopback. Redash uses Redis for its cache and queues. The same instance is available for local application caching and queue use.
+Current configuration enables append only persistence, uses a 256 MB memory limit with `allkeys-lru`, and binds inside the container. The host port is published only on loopback. Redash uses Redis for its cache and queues. The same instance is available for application caching and queue use. In a multi-node Swarm deployment, Redis runs on a stateful node (pinned via placement constraints) and is accessible to all services over the overlay network.
 
 Do not assume Redis databases, key prefixes, queue names, or application ownership that are not established by the actual configuration or project documentation. Do not flush keys or change persistence and eviction behavior without understanding the impact on Redash and other consumers.
 

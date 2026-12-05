@@ -24,7 +24,7 @@
     {
       "id": "cloudbeaver",
       "name": "CloudBeaver",
-      "purpose": "Browser-based database administration UI for the local application database.",
+      "purpose": "Browser-based database administration UI for the application database.",
       "path": "/cloudbeaver/"
     },
     {

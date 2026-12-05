@@ -266,7 +266,7 @@
     <div class="two-col">
       <section class="panel" aria-labelledby="identity-heading">
         <h2 id="identity-heading">Project identity &amp; context</h2>
-        <p><strong>obs-stack</strong> is a local development data and observability stack for Hermes agents. It provides shared access to application database tooling, business analytics, metrics, and logs through Docker Compose services bound to loopback.</p>
+        <p><strong>obs-stack</strong> is a Docker Swarm based Platform-as-a-Service (PaaS) for client applications with built-in observability, analytics, and infrastructure services. It provides shared access to application database tooling, business analytics, metrics, and logs through Docker Swarm services.</p>
         <p class="muted">This portal is a static v1 page: no backend, no authentication, no live service inventory beyond the four gateway-routed services listed here.</p>
         <div class="callout" role="note">
           <strong>Scope note:</strong> Alloy UI is intentionally excluded from v1. This page does not expose secrets, Docker socket controls, or infrastructure management actions.
@@ -337,7 +337,7 @@
         {
           id: 'cloudbeaver',
           name: 'CloudBeaver',
-          purpose: 'Browser-based database administration UI for the local application database.',
+          purpose: 'Browser-based database administration UI for the application database.',
           path: '/cloudbeaver/'
         },
         {
