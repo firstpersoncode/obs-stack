@@ -1,0 +1,31 @@
+services:
+  redis:
+    image: redis:7-alpine
+    command:
+    - redis-server
+    - /usr/local/etc/redis/redis.conf
+    volumes:
+    - redis_data:/data
+    - ${STACK_ROOT:-.}/apps/redis/redis.conf:/usr/local/etc/redis/redis.conf:ro
+    networks:
+    - obs
+    healthcheck:
+      test:
+      - CMD
+      - redis-cli
+      - ping
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    deploy:
+      replicas: 1
+      placement:
+        constraints:
+        - node.role == manager
+      restart_policy:
+        condition: on-failure
+        delay: 5s
+      resources:
+        limits:
+          cpus: '0.50'
+          memory: 256M

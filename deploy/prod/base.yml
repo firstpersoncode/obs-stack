@@ -1,0 +1,23 @@
+networks:
+  obs:
+    driver: overlay
+    attachable: true
+volumes:
+  postgres_data: null
+  grafana_data: null
+  prometheus_data: null
+  loki_data: null
+  alloy_data: null
+  redis_data: null
+  cloudbeaver_data: null
+  redisinsight_data: null
+  walg_backups: null
+configs:
+  prometheus_yml:
+    file: ../../apps/observer/prometheus/prometheus.swarm.yml
+  loki_config:
+    file: ../../apps/observer/loki/loki-config.yaml
+  alloy_config:
+    file: ../../apps/observer/alloy/config.alloy
+  nginx_conf:
+    file: ./nginx.conf

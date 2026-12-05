@@ -142,8 +142,9 @@ Prod profile: TLS gateway 80/443 only, basic auth (defense-in-depth), internal s
 
 ## Layout
 
-- `deploy/dev/stack.yml` — dev Swarm stack definition
-- `deploy/prod/stack.yml` — prod Swarm stack definition + nginx config + env template (Phase A)
+- `deploy/dev/base.yml` — dev Swarm base (networks, volumes, configs)
+- `deploy/prod/base.yml` — prod Swarm base (networks, volumes, configs)
+- `apps/<service>/stack.yml` — per-service Swarm stack definition
 - `apps/` — all service configuration files (organized by service)
 - `apps/portal/` — static portal (`index.html`, `services.json`)
 - `Makefile` — `ENV=dev|prod` entrypoint

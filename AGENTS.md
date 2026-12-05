@@ -27,7 +27,8 @@ The following paths and responsibilities exist in the current repository:
 
 | Path | Responsibility |
 | --- | --- |
-| `deploy/{dev,prod}/stack.yml` | Defines the Docker Swarm services, networks, volumes, images, ports, health checks, and dependencies |
+| `deploy/{dev,prod}/base.yml` | Defines the Docker Swarm networks, volumes, and configs (shared base) |
+| `apps/<service>/stack.yml` | Defines individual Docker Swarm services per app |
 | `.env.example` | Documents environment variables required by the Compose stack and agent MCP integrations |
 | `.gitignore` | Excludes local secrets, local data, logs, and generated dependencies |
 | `deploy/dev/nginx.conf` | Nginx gateway config for local dev (default `NGINX_CONF`) |
@@ -50,7 +51,7 @@ Always inspect the current tree before relying on this list. Do not assume an un
 
 The Swarm project is named `obs-stack` and uses one bridge network named `obs`.
 
-Images are version pinned in `deploy/{dev,prod}/stack.yml`. Do not replace pinned versions with `latest`. Any image upgrade must be deliberate, checked for compatibility, and documented with the reason and validation evidence.
+Images are version pinned in `apps/<service>/stack.yml`. Do not replace pinned versions with `latest`. Any image upgrade must be deliberate, checked for compatibility, and documented with the reason and validation evidence.
 
 Persistent state is stored in named Docker volumes:
 
@@ -112,13 +113,13 @@ The initialization script creates sample `users` and `orders` tables and an `app
 
 The CloudBeaver initial connection is named `AppDB (read-only)` and targets `appdb` using `app_ro`. Preserve its read only intent.
 
-DBHub is not a service defined in `deploy/{dev,prod}/stack.yml`. The README documents its Hermes MCP configuration outside this repository at `~/.hermes/mcp/dbhub/dbhub.toml`. The documented default target is `appdb` on the shared PostgreSQL instance. A managed database can be configured by changing that external DBHub configuration. Do not invent or add a DBHub container, repository config file, or fallback DSN without an approved requirement.
+DBHub is not a service defined in `apps/<service>/stack.yml`. The README documents its Hermes MCP configuration outside this repository at `~/.hermes/mcp/dbhub/dbhub.toml`. The documented default target is `appdb` on the shared PostgreSQL instance. A managed database can be configured by changing that external DBHub configuration. Do not invent or add a DBHub container, repository config file, or fallback DSN without an approved requirement.
 
 Do not grant write privileges to `app_ro`, use an administrative database account for routine agent inspection, or silently change the DBHub target. Treat changes to database roles, grants, initialization behavior, and connection targets as security sensitive.
 
 ### 3.5 Redis
 
-Redis is a single instance defined in `deploy/{dev,prod}/stack.yml`, configured by `apps/redis/redis.conf`.
+Redis is a single instance defined in `apps/redis/stack.yml`, configured by `apps/redis/redis.conf`.
 
 Current configuration enables append only persistence, uses a 256 MB memory limit with `allkeys-lru`, and binds inside the container. The host port is published only on loopback. Redash uses Redis for its cache and queues. The same instance is available for application caching and queue use. In a multi-node Swarm deployment, Redis runs on a stateful node (pinned via placement constraints) and is accessible to all services over the overlay network.
 

@@ -69,7 +69,11 @@ jobs:
             if [ -f "$ENV_FILE_PATH" ]; then
               set -a; . "$ENV_FILE_PATH"; set +a
             fi
-            docker stack deploy --prune --resolve-image always -c "deploy/${ENV_PROFILE:-dev}/stack.yml" "${STACK_NAME:-obs-stack}"
+            STACK_ARGS="-c deploy/${ENV_PROFILE:-dev}/base.yml"
+            for f in apps/*/stack.yml apps/observer/*/stack.yml; do
+              [ -f "$f" ] && STACK_ARGS="$STACK_ARGS -c $f"
+            done
+            docker stack deploy --prune --resolve-image always $STACK_ARGS "${STACK_NAME:-obs-stack}"
             # one-shot redash db init (idempotent)
             NET=$(docker network ls --filter name=${STACK_NAME:-obs-stack}_obs -q | head -1)
             if [ -n "$NET" ]; then

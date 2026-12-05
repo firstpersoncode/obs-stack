@@ -6,12 +6,14 @@ ENV_FILE ?=
 
 ifeq ($(ENV),dev)
   ENV_FILE_EFFECTIVE := $(if $(strip $(ENV_FILE)),$(ENV_FILE),.env)
-  STACK_FILE := deploy/dev/stack.yml
-  PROFILE_NOTE := dev (deploy/dev/stack.yml)
+  STACK_FILE := deploy/dev/base.yml
+  SERVICE_STACKS := $(wildcard apps/*/stack.yml) $(wildcard apps/observer/*/stack.yml)
+  PROFILE_NOTE := dev (deploy/dev/base.yml + per-service stacks)
 else ifeq ($(ENV),prod)
   ENV_FILE_EFFECTIVE := $(ENV_FILE)
-  STACK_FILE := deploy/prod/stack.yml
-  PROFILE_NOTE := prod (deploy/prod/stack.yml)
+  STACK_FILE := deploy/prod/base.yml
+  SERVICE_STACKS := $(wildcard apps/*/stack.yml) $(wildcard apps/observer/*/stack.yml)
+  PROFILE_NOTE := prod (deploy/prod/base.yml + per-service stacks)
 else
   $(error Invalid ENV='$(ENV)'. Use ENV=dev or ENV=prod)
 endif
@@ -64,7 +66,8 @@ _check-env:
 
 up: _check-env
 	@set -a && . $(ENV_FILE_EFFECTIVE) && set +a && \
-	STACK_ROOT=$(CURDIR) docker stack deploy --prune --resolve-image always -c $(STACK_FILE) $(STACK_NAME)
+	STACK_ROOT=$(CURDIR) docker stack deploy --prune --resolve-image always \
+	  -c $(STACK_FILE) $(foreach f,$(SERVICE_STACKS),-c $(f)) $(STACK_NAME)
 	@echo "==> Stack deployed. Run: make bootstrap ENV_FILE=$(ENV_FILE_EFFECTIVE)  (first deploy only)"
 
 down:
@@ -81,7 +84,7 @@ logs:
 
 config: _check-env
 	@set -a && . $(ENV_FILE_EFFECTIVE) && set +a && \
-	STACK_ROOT=$(CURDIR) docker stack config -c $(STACK_FILE)
+	STACK_ROOT=$(CURDIR) docker stack config -c $(STACK_FILE) $(foreach f,$(SERVICE_STACKS),-c $(f))
 
 init:
 	docker swarm init || true

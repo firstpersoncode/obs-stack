@@ -56,18 +56,26 @@ jobs:
       - name: Validate dev swarm stack
         run: |
           set -a && . ./.env && set +a
-          STACK_ROOT=$GITHUB_WORKSPACE docker stack config -c deploy/dev/stack.yml > /tmp/dev-stack.rendered.yml
+          STACK_ARGS="-c deploy/dev/base.yml"
+          for f in apps/*/stack.yml apps/observer/*/stack.yml; do
+            [ -f "$f" ] && STACK_ARGS="$STACK_ARGS -c $f"
+          done
+          STACK_ROOT=$GITHUB_WORKSPACE docker stack config $STACK_ARGS > /tmp/dev-stack.rendered.yml
           test -s /tmp/dev-stack.rendered.yml
 
       - name: Validate prod swarm stack
         run: |
           set -a && . ./.env && set +a
-          STACK_ROOT=$GITHUB_WORKSPACE docker stack config -c deploy/prod/stack.yml > /tmp/prod-stack.rendered.yml
+          STACK_ARGS="-c deploy/prod/base.yml"
+          for f in apps/*/stack.yml apps/observer/*/stack.yml; do
+            [ -f "$f" ] && STACK_ARGS="$STACK_ARGS -c $f"
+          done
+          STACK_ROOT=$GITHUB_WORKSPACE docker stack config $STACK_ARGS > /tmp/prod-stack.rendered.yml
           test -s /tmp/prod-stack.rendered.yml
 
       - name: Validate no container_name in stack files
         run: |
-          ! grep -rn "container_name:" deploy/dev/stack.yml deploy/prod/stack.yml
+          ! grep -rn "container_name:" deploy/ apps/
 
       - name: Lint YAML
         uses: ibiqlik/action-yamllint@v3
@@ -97,7 +105,11 @@ jobs:
         run: |
           docker swarm init 2>/dev/null || true
           set -a && . ./.env && set +a
-          STACK_ROOT=$GITHUB_WORKSPACE docker stack deploy --prune --resolve-image always -c deploy/dev/stack.yml obs-stack
+          STACK_ARGS="-c deploy/dev/base.yml"
+          for f in apps/*/stack.yml apps/observer/*/stack.yml; do
+            [ -f "$f" ] && STACK_ARGS="$STACK_ARGS -c $f"
+          done
+          STACK_ROOT=$GITHUB_WORKSPACE docker stack deploy --prune --resolve-image always $STACK_ARGS obs-stack
 
       - name: Wait for services
         run: |

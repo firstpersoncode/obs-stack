@@ -1,0 +1,41 @@
+services:
+  nginx:
+    image: nginx:1.27-alpine
+    ports:
+    - target: 80
+      published: 80
+      protocol: tcp
+      mode: host
+    configs:
+    - source: nginx_conf
+      target: /etc/nginx/nginx.conf
+    volumes:
+    - ${STACK_ROOT:-.}/apps/portal:/usr/share/nginx/html/portal:ro
+    networks:
+    - obs
+    healthcheck:
+      test:
+      - CMD-SHELL
+      - wget -qO- http://127.0.0.1/health || exit 1
+      interval: 15s
+      timeout: 5s
+      retries: 5
+    deploy:
+      replicas: 1
+      placement:
+        constraints:
+        - node.role == manager
+      restart_policy:
+        condition: on-failure
+      update_config:
+        parallelism: 1
+        delay: 10s
+        failure_action: rollback
+        order: start-first
+      rollback_config:
+        parallelism: 1
+        order: start-first
+      resources:
+        limits:
+          cpus: '0.25'
+          memory: 128M
