@@ -31,8 +31,8 @@ The following paths and responsibilities exist in the current repository:
 | `apps/<service>/stack.yml` | Defines individual Docker Swarm services per app |
 | `.env.example` | Documents environment variables required by the Compose stack and agent MCP integrations |
 | `.gitignore` | Excludes local secrets, local data, logs, and generated dependencies |
-| `deploy/dev/nginx.conf` | Nginx gateway config for local dev (default `NGINX_CONF`) |
-| `deploy/prod/nginx.conf` | Nginx gateway config for production hardening profile |
+| `apps/nginx/dev/nginx.conf` | Nginx gateway config for local dev |
+| `apps/nginx/prod/nginx.conf` | Nginx gateway config for production hardening profile |
 | `apps/cloud-beaver/cloudbeaver.conf` | CloudBeaver server and application configuration |
 | `apps/cloud-beaver/initial-data-sources.conf` | Initial read only AppDB connection for CloudBeaver |
 | `apps/redash/provision-redash-datasource.sh` | Idempotent Redash datasource provisioning script |
@@ -87,7 +87,7 @@ The Swarm stack currently publishes several service ports directly on loopback i
 
 ### 3.3 Request routing
 
-Nginx config is selected by deployment profile: `deploy/dev/nginx.conf` for dev and `deploy/prod/nginx.conf` for production. Config is mounted via the Swarm `nginx_conf` config. Use `make` with `ENV=dev|prod` as the normal entrypoint (see `README.md`). The gateway listens on port 80 in dev; production terminates TLS on 80/443 per the production override.
+Nginx config is selected by deployment profile: `apps/nginx/dev/nginx.conf` for dev and `apps/nginx/prod/nginx.conf` for production. Config is mounted via the Swarm `nginx_conf` config. Use `make` with `ENV=dev|prod` as the normal entrypoint (see `README.md`). The gateway listens on port 80 in dev; production terminates TLS on 80/443 per the production override.
 
 | Local path | Backend |
 | --- | --- |

@@ -20,4 +20,4 @@ configs:
   alloy_config:
     file: ../../apps/observer/alloy/config.alloy
   nginx_conf:
-    file: ./nginx.conf
+    file: ../../apps/nginx/prod/nginx.conf
