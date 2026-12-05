@@ -27,3 +27,8 @@ provider "azurerm" {
   skip_provider_registration = var.cloud_provider != "azure"
   subscription_id            = "00000000-0000-0000-0000-000000000000"
 }
+
+provider "digitalocean" {
+  token = var.digitalocean_token != "" ? var.digitalocean_token : "unused-dummy-token"
+}
+

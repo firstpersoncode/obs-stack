@@ -17,8 +17,8 @@ on:
       - 'infra/gitops/**'
       - 'Makefile'
       - '.env.example'
-      - 'apps/**'
-      - 'database/**'
+      - 'config/**'
+      - 'config/**'
   workflow_dispatch:
     inputs:
       ref:

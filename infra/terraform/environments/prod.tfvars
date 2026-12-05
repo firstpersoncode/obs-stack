@@ -13,7 +13,7 @@ name_prefix    = "obs-stack"
 manager_count = 1
 worker_count  = 0 # set >=1 for real multi-node Swarm
 
-region               = "fsn1"  # Hetzner location (nbg1/fsn1/hel1/ash/hil/sin)
+region                = "fsn1" # Hetzner location (nbg1/fsn1/hel1/ash/hil/sin)
 manager_instance_type = "cx32" # 4 vCPU / 8 GB (recommended manager)
 worker_instance_type  = "cx22" # 2 vCPU / 4 GB
 

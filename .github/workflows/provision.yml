@@ -1,0 +1,80 @@
+# obs-stack — Terraform provision workflow (GitOps for infra)
+#
+# Applies Terraform on merge to main (or manual dispatch). The cloud provider and
+# environment are selected by the tfvars file — same codebase, different vars.
+#
+# Secrets: provider credentials come from GitHub Environment secrets. No secrets
+# in git. For real prod, use a remote Terraform state backend (configure in
+# infra/terraform/backend.tf or via -backend-config).
+
+name: Provision
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'infra/terraform/**'
+      - 'infra/cloud-init/**'
+      - '.github/workflows/provision.yml'
+  workflow_dispatch:
+    inputs:
+      tfvars:
+        description: 'Terraform var-file (relative to infra/terraform/)'
+        required: true
+        default: 'environments/prod.tfvars'
+      action:
+        description: 'plan or apply'
+        required: true
+        default: 'plan'
+        type: choice
+        options: [plan, apply]
+
+concurrency:
+  group: provision-${{ github.event.inputs.tfvars || 'prod' }}
+  cancel-in-progress: false
+
+jobs:
+  terraform:
+    name: Terraform (${{ github.event.inputs.action || 'apply' }})
+    runs-on: ubuntu-latest
+    environment: production
+    defaults:
+      run:
+        working-directory: infra/terraform
+    env:
+      TF_IN_AUTOMATION: "true"
+      TF_INPUT: "false"
+      # Provider credentials (set only the ones for the selected provider)
+      TF_VAR_hcloud_token: ${{ secrets.HCLOUD_TOKEN }}
+      AWS_ACCESS_KEY_ID: ${{ secrets.AWS_ACCESS_KEY_ID }}
+      AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+      ARM_CLIENT_ID: ${{ secrets.ARM_CLIENT_ID }}
+      ARM_CLIENT_SECRET: ${{ secrets.ARM_CLIENT_SECRET }}
+      ARM_SUBSCRIPTION_ID: ${{ secrets.ARM_SUBSCRIPTION_ID }}
+      ARM_TENANT_ID: ${{ secrets.ARM_TENANT_ID }}
+      TF_VAR_ssh_public_key: ${{ secrets.OBS_SSH_PUBLIC_KEY }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Terraform
+        uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: 1.9.8
+
+      - name: Terraform init
+        run: terraform init -input=false
+
+      - name: Terraform plan
+        id: plan
+        run: |
+          TFVARS="${{ github.event.inputs.tfvars || 'environments/prod.tfvars' }}"
+          terraform plan -no-color -var-file="$TFVARS" -out=tfplan
+
+      - name: Terraform apply
+        if: ${{ github.event_name == 'push' || github.event.inputs.action == 'apply' }}
+        run: terraform apply -auto-approve tfplan
+
+      - name: Output
+        if: ${{ github.event_name == 'push' || github.event.inputs.action == 'apply' }}
+        run: terraform output -json

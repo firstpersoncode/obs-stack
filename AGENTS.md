@@ -32,15 +32,15 @@ The following paths and responsibilities exist in the current repository:
 | `.gitignore` | Excludes local secrets, local data, logs, and generated dependencies |
 | `deploy/dev/nginx.conf` | Nginx gateway config for local dev (default `NGINX_CONF`) |
 | `deploy/prod/nginx.conf` | Nginx gateway config for production hardening profile |
-| `apps/cloud-beaver/cloudbeaver.conf` | CloudBeaver server and application configuration |
-| `apps/cloud-beaver/initial-data-sources.conf` | Initial read only AppDB connection for CloudBeaver |
-| `apps/redash/provision-redash-datasource.sh` | Idempotent Redash datasource provisioning script |
-| `database/postgres/init-appdb.sh` | First initialization of the local AppDB, sample tables/data, and read only database role |
-| `database/redis/redis.conf` | Redis persistence, memory, and runtime configuration |
-| `apps/observer/prometheus/prometheus.yml` | Prometheus scrape configuration |
-| `apps/observer/loki/loki-config.yaml` | Loki storage, schema, and retention configuration |
-| `apps/observer/alloy/config.alloy` | Docker container log discovery and forwarding to Loki |
-| `apps/observer/grafana/provisioning/datasources/datasources.yaml` | Grafana Prometheus and Loki datasource provisioning |
+| `config/cloud-beaver/cloudbeaver.conf` | CloudBeaver server and application configuration |
+| `config/cloud-beaver/initial-data-sources.conf` | Initial read only AppDB connection for CloudBeaver |
+| `config/redash/provision-redash-datasource.sh` | Idempotent Redash datasource provisioning script |
+| `config/postgres/init-appdb.sh` | First initialization of the local AppDB, sample tables/data, and read only database role |
+| `config/redis/redis.conf` | Redis persistence, memory, and runtime configuration |
+| `config/observer/prometheus/prometheus.yml` | Prometheus scrape configuration |
+| `config/observer/loki/loki-config.yaml` | Loki storage, schema, and retention configuration |
+| `config/observer/alloy/config.alloy` | Docker container log discovery and forwarding to Loki |
+| `config/observer/grafana/provisioning/datasources/datasources.yaml` | Grafana Prometheus and Loki datasource provisioning |
 
 Always inspect the current tree before relying on this list. Do not assume an undocumented path, dashboard, script, or service exists.
 
@@ -106,7 +106,7 @@ When troubleshooting a path or redirect issue, inspect both the upstream applica
 There is one PostgreSQL container, `postgres`, with two logical databases:
 
 - `redash`, used for Redash metadata.
-- `appdb`, the local application database initialized by `database/postgres/init-appdb.sh`.
+- `appdb`, the local application database initialized by `config/postgres/init-appdb.sh`.
 
 The initialization script creates sample `users` and `orders` tables and an `app_ro` login role with SELECT privileges on the initialized schema. The script is mounted into the PostgreSQL image's first initialization directory. PostgreSQL initialization scripts run when the data directory is first initialized, not on every container restart.
 
@@ -118,7 +118,7 @@ Do not grant write privileges to `app_ro`, use an administrative database accoun
 
 ### 3.5 Redis
 
-Redis is a single instance defined in `deploy/{dev,prod}/stack.yml`, configured by `database/redis/redis.conf`.
+Redis is a single instance defined in `deploy/{dev,prod}/stack.yml`, configured by `config/redis/redis.conf`.
 
 Current configuration enables append only persistence, uses a 256 MB memory limit with `allkeys-lru`, and binds inside the container. The host port is published only on loopback. Redash uses Redis for its cache and queues. The same instance is available for application caching and queue use. In a multi-node Swarm deployment, Redis runs on a stateful node (pinned via placement constraints) and is accessible to all services over the overlay network.
 
@@ -126,12 +126,12 @@ Do not assume Redis databases, key prefixes, queue names, or application ownersh
 
 ### 3.6 Metrics and logs
 
-Prometheus is configured by `apps/observer/prometheus/prometheus.yml`. The current scrape jobs are:
+Prometheus is configured by `config/observer/prometheus/prometheus.yml`. The current scrape jobs are:
 
 - Prometheus itself.
 - Node Exporter at `node-exporter:9100`.
 
-Grafana provisions Prometheus and Loki datasources from `apps/observer/grafana/provisioning/datasources/datasources.yaml`.
+Grafana provisions Prometheus and Loki datasources from `config/observer/grafana/provisioning/datasources/datasources.yaml`.
 
 Grafana Alloy uses Docker service discovery and the Docker socket to discover container logs, then forwards them to Loki at `http://loki:3100/loki/api/v1/push`.
 
@@ -145,7 +145,7 @@ The Docker socket gives Alloy access to Docker daemon information and is securit
 
 Redash runs as separate server, worker, scheduler, and one shot initialization services. It uses the shared PostgreSQL instance for metadata and Redis for caching and queues.
 
-The repository includes `apps/redash/provision-redash-datasource.sh` for idempotent datasource creation through the Redash API. The script requires `REDASH_URL`, `REDASH_API_KEY`, `REDASH_DATASOURCE_NAME`, and `REDASH_DATASOURCE_TYPE`, plus datasource connection variables as applicable.
+The repository includes `config/redash/provision-redash-datasource.sh` for idempotent datasource creation through the Redash API. The script requires `REDASH_URL`, `REDASH_API_KEY`, `REDASH_DATASOURCE_NAME`, and `REDASH_DATASOURCE_TYPE`, plus datasource connection variables as applicable.
 
 Do not print API keys or datasource passwords. Inspect the script before changing its API behavior, request payload, or idempotency logic.
 
@@ -173,7 +173,7 @@ The README also documents external Hermes configuration for DBHub, Redash, and G
 
 Do not replace real credentials with placeholders in an existing user environment. Do not rotate credentials, change authentication, or overwrite local configuration unless the task explicitly authorizes it.
 
-Important existing configuration behavior to preserve and verify when touching database initialization: `database/postgres/init-appdb.sh` currently has a fallback value for `APP_DB_PASSWORD`. Do not silently treat that fallback as a secure default. Any change to required environment validation or initialization semantics must account for existing persistent volumes and be documented.
+Important existing configuration behavior to preserve and verify when touching database initialization: `config/postgres/init-appdb.sh` currently has a fallback value for `APP_DB_PASSWORD`. Do not silently treat that fallback as a secure default. Any change to required environment validation or initialization semantics must account for existing persistent volumes and be documented.
 
 ## 5. Local Development Workflow
 

@@ -7,7 +7,7 @@ Implementation: Kanban `t_8208300a`.
 ## What changed
 
 - **Compose mode unchanged** (default): `make up` / `make up ENV=prod ...` still use `compose.yaml` + `deploy/{dev,prod}/compose.yaml`.
-- **Swarm mode added** (opt-in): `swarm/stack.yml` + `swarm/nginx.conf` + `apps/observer/prometheus/prometheus.swarm.yml`.
+- **Swarm mode added** (opt-in): `swarm/stack.yml` + `swarm/nginx.conf` + `config/observer/prometheus/prometheus.swarm.yml`.
 - **Makefile** gained `swarm-init`, `swarm-config`, `swarm-up`, `swarm-bootstrap`, `swarm-ps`, `swarm-logs`, `swarm-down`.
 
 ## Key Swarm adaptations
