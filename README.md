@@ -47,7 +47,7 @@ Notes:
 
 ## Grafana Postgres backend
 
-- Grafana uses `GF_DATABASE_TYPE=postgres` (configured in `deploy/dev/stack.yml` and `deploy/prod/stack.yml`) with DB `grafana` and role `grafana`.
+- Grafana uses `GF_DATABASE_TYPE=postgres` (configured in `apps/grafana/dev/stack.yml` and `apps/grafana/prod/stack.yml`) with DB `grafana` and role `grafana`.
 - On a fresh Postgres volume, `apps/postgres/init-appdb.sh` creates the `grafana` DB/role idempotently (password from `GRAFANA_DB_PASSWORD`).
 - Grafana metadata lives in the same Postgres instance as Redash metadata (`postgres`), so Postgres backups (WAL-G) cover both automatically.
 
@@ -138,12 +138,12 @@ make ps     ENV=prod ENV_FILE=/secure/path/obs-stack.env
 make down   ENV=prod ENV_FILE=/secure/path/obs-stack.env
 ```
 
-Prod profile: TLS gateway 80/443 only, basic auth (defense-in-depth), internal services not published, Prometheus/Loki/Alloy blocked on public gateway. Config: `deploy/prod/`. Example env template: `.env.example` (copy outside repo; includes `GRAFANA_DB_PASSWORD`).
+Prod profile: TLS gateway 80/443 only, basic auth (defense-in-depth), internal services not published, Prometheus/Loki/Alloy blocked on public gateway. .env.example`. Example env template: `.env.example` (copy outside repo; includes `GRAFANA_DB_PASSWORD`).
 
 ## Layout
 
-- `deploy/dev/base.yml` — dev Swarm base (networks, volumes, configs)
-- `deploy/prod/base.yml` — prod Swarm base (networks, volumes, configs)
+- `infra/stack.dev.yml` — dev Swarm base (networks, volumes, configs)
+- `infra/stack.prod.yml` — prod Swarm base (networks, volumes, configs)
 - `apps/<service>/stack.yml` — per-service Swarm stack definition
 - `apps/` — all service configuration files (organized by service)
 - `apps/portal/` — static portal (`index.html`, `services.json`)

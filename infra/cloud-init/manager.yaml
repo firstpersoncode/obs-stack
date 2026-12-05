@@ -77,10 +77,10 @@ ${secret_put_script}
         chmod 600 "$ENV_FILE"
       fi
       set -a; . "$ENV_FILE"; set +a
-      STACK_ARGS="-c $DEST/deploy/prod/base.yml"
-for f in $DEST/apps/*/stack.yml $DEST/apps/*/stack.yml; do
-  [ -f "$f" ] && STACK_ARGS="$STACK_ARGS -c $f"
-done
+      STACK_ARGS="-c $DEST/infra/stack.prod.yml"
+      for f in $DEST/apps/*/prod/stack.yml $DEST/apps/*/prod/config.yml; do
+        [ -f "$f" ] && STACK_ARGS="$STACK_ARGS -c $f"
+      done
 docker stack deploy --prune --resolve-image always $STACK_ARGS "$STACK"
       echo "obs-bootstrap: stack deployed ($STACK)"
 

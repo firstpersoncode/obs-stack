@@ -30,22 +30,9 @@ services:
     - /bin/bash
     - /opt/walg/backup-loop.sh
     environment:
-      PGHOST: postgres
-      PGPORT: '5432'
-      PGUSER: ${REDASH_DB_USER:-redash}
-      PGDATABASE: postgres
-      PGDATA: /var/lib/postgresql/data
       PGPASSWORD: ${REDASH_DB_PASSWORD:-change_me}
-      WALG_FILE_PREFIX: ${WALG_FILE_PREFIX:-/var/lib/postgresql/backups}
-      WALG_COMPRESSION_METHOD: ${WALG_COMPRESSION_METHOD:-lz4}
-      WALG_S3_PREFIX: ${WALG_S3_PREFIX:-}
       AWS_ACCESS_KEY_ID: ${AWS_ACCESS_KEY_ID:-}
       AWS_SECRET_ACCESS_KEY: ${AWS_SECRET_ACCESS_KEY:-}
-      AWS_ENDPOINT: ${AWS_ENDPOINT:-}
-      AWS_REGION: ${AWS_REGION:-}
-      AWS_S3_FORCE_PATH_STYLE: ${AWS_S3_FORCE_PATH_STYLE:-}
-      WALG_RETAIN_BACKUPS: ${WALG_RETAIN_BACKUPS:-7}
-      WALG_BASEBACKUP_INTERVAL_SECONDS: ${WALG_BASEBACKUP_INTERVAL_SECONDS:-86400}
     volumes:
     - postgres_data:/var/lib/postgresql/data:ro
     - walg_backups:/var/lib/postgresql/backups
@@ -63,3 +50,5 @@ services:
         limits:
           cpus: '0.50'
           memory: 256M
+volumes:
+  walg_backups: null

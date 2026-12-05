@@ -1,2 +1,7 @@
-# redisinsight - prod non-secret configuration
-# Secrets are in the global .env file
+services:
+  redisinsight:
+    environment:
+      RI_PROXY_PATH: /redisinsight
+      RI_ACCEPT_TERMS_AND_CONDITIONS: 'true'
+      RI_REDIS_HOST: redis
+      RI_REDIS_PORT: '6379'

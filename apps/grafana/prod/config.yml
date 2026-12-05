@@ -1,3 +1,12 @@
-# grafana - prod non-secret configuration
-# Secrets are in the global .env file
-GF_SERVER_ROOT_URL: https://obs.example.com/grafana
+services:
+  grafana:
+    environment:
+      GF_SECURITY_ADMIN_USER: admin
+      GF_USERS_ALLOW_SIGN_UP: 'false'
+      GF_SERVER_ROOT_URL: http://127.0.0.1/grafana/
+      GF_SERVER_SERVE_FROM_SUB_PATH: 'true'
+      GF_DATABASE_TYPE: postgres
+      GF_DATABASE_HOST: postgres:5432
+      GF_DATABASE_NAME: grafana
+      GF_DATABASE_USER: grafana
+      GF_DATABASE_SSL_MODE: disable

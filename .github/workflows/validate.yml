@@ -12,14 +12,12 @@ on:
   pull_request:
     branches: [main]
     paths:
-      - 'deploy/**'
       - 'Makefile'
       - '.env.example'
       - '.github/workflows/**'
   push:
     branches: [main]
     paths:
-      - 'deploy/**'
       - 'Makefile'
       - '.env.example'
       - '.github/workflows/**'
@@ -56,7 +54,7 @@ jobs:
       - name: Validate dev swarm stack
         run: |
           set -a && . ./.env && set +a
-          STACK_ARGS="-c deploy/dev/base.yml"
+          STACK_ARGS="-c infra/stack.dev.yml"
           for f in apps/*/dev/stack.yml apps/*/dev/stack.yml; do
             [ -f "$f" ] && STACK_ARGS="$STACK_ARGS -c $f"
           done
@@ -66,7 +64,7 @@ jobs:
       - name: Validate prod swarm stack
         run: |
           set -a && . ./.env && set +a
-          STACK_ARGS="-c deploy/prod/base.yml"
+          STACK_ARGS="-c infra/stack.prod.yml"
           for f in apps/*/prod/stack.yml apps/*/prod/stack.yml; do
             [ -f "$f" ] && STACK_ARGS="$STACK_ARGS -c $f"
           done
@@ -75,7 +73,7 @@ jobs:
 
       - name: Validate no container_name in stack files
         run: |
-          ! grep -rn "container_name:" deploy/ apps/
+          ! grep -rn "container_name:" infra/ apps/
 
       - name: Lint YAML
         uses: ibiqlik/action-yamllint@v3
@@ -105,7 +103,7 @@ jobs:
         run: |
           docker swarm init 2>/dev/null || true
           set -a && . ./.env && set +a
-          STACK_ARGS="-c deploy/dev/base.yml"
+          STACK_ARGS="-c infra/stack.dev.yml"
           for f in apps/*/dev/stack.yml apps/*/dev/stack.yml; do
             [ -f "$f" ] && STACK_ARGS="$STACK_ARGS -c $f"
           done

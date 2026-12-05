@@ -1,2 +1,1 @@
-# alloy - dev non-secret configuration
-# Secrets are in the global .env file
+{}

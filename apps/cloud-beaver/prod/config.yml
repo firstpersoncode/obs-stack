@@ -1,2 +1,4 @@
-# cloud-beaver - prod non-secret configuration
-# Secrets are in the global .env file
+services:
+  cloudbeaver:
+    environment:
+      CLOUDBEAVER_ROOT_URI: /cloudbeaver/

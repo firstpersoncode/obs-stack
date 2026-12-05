@@ -5,8 +5,8 @@ configuration changes.
 
 ## Source of truth
 
-- **Git is the source of truth** for stack configuration (`deploy/dev/stack.yml`,
-  `deploy/prod/stack.yml`, `apps/**`, `Makefile`, `.env.example`).
+- **Git is the source of truth** for stack configuration (`infra/stack.dev.yml`,
+  `infra/stack.prod.yml`, `apps/**`, `Makefile`, `.env.example`).
 - **The target host owns runtime secrets** in a secure env file outside the repo
   (default path convention: `/secure/obs-stack.env`, mode `0600`). Secrets are
   never committed to Git and are not copied into CI.
@@ -22,19 +22,19 @@ configuration changes.
 - manual `workflow_dispatch`
 
 **Path filters** (runs only when config may be affected):
-`deploy/**`, `apps/**`, `Makefile`, `.env.example`,
+`infra/stack.*.yml`, `apps/**`, `Makefile`, `.env.example`,
 `.github/workflows/**`
 
 **Jobs**
 1. `validate-compose`
-   - `docker stack config` for **dev** stack (`deploy/dev/stack.yml`) using `.env.example`.
-   - `docker stack config` for **prod** stack (`deploy/prod/stack.yml`) using `.env.example` plus dummy
+   - `docker stack config` for **dev** stack (`infra/stack.dev.yml`) using `.env.example`.
+   - `docker stack config` for **prod** stack (`infra/stack.prod.yml`) using `.env.example` plus dummy
      required prod-only values (`TLS_CERT_PATH`, `TLS_KEY_PATH`,
      `BASIC_AUTH_HTPASSWD_PATH`, `OBS_STACK_PUBLIC_HOST`) so `${VAR:?}` guards
      are satisfied during parse-only validation. No real secrets are used.
    - YAML lint (yamllint).
 2. `smoke-test` (runs after validation)
-   - Boots the dev stack (`docker stack deploy -c deploy/dev/stack.yml obs-stack`).
+   - Boots the dev stack (`docker stack deploy -c infra/stack.dev.yml ... obs-stack`).
    - Waits for services to become running.
    - Probes key endpoints (Redash, Grafana, Prometheus, Loki, nginx gateway).
    - Tears down with `down -v` (ephemeral CI runner only).
@@ -46,7 +46,7 @@ production config branch.
 
 **Triggers**
 - `push` to `main` when tracked config paths change (this is the auto-deploy on
-  merge): `deploy/**`, `apps/**`, `Makefile`, `.env.example`.
+  merge): `infra/stack.*.yml`, `apps/**`, `Makefile`, `.env.example`.
 - manual `workflow_dispatch` with inputs:
   - `ref` — git ref/SHA/tag to deploy (default `main`; set to a known-good SHA
     for rollback).
@@ -63,8 +63,7 @@ as needed).
 2. On the host (in the checked-out repo path): `git fetch --all --prune` then
    `git checkout --detach <ref>`.
 3. Applies config idempotently: `make up ENV=<profile> ENV_FILE=<host-env-file>`.
-   The Makefile selects the correct compose overlay (`deploy/dev` or
-   `deploy/prod`) and the env file lives outside the repo.
+   The Makefile selects the correct stack base (`infra/stack.dev.yml` or `infra/stack.prod.yml`) and the env file lives outside the repo.
 4. Runs a health check (`curl -sfk https://<OBS_STACK_PUBLIC_HOST>/health` on
    the host).
 
@@ -96,7 +95,7 @@ Configure secrets in **GitHub → Settings → Environments → `production`**
 **Swarm / multi-machine (future, t_34f72dcc):** when Swarm mode is enabled,
 add Swarm manager SSH/`DOCKER_HOST` access or a Swarm deploy token as
 environment secrets, and switch the deploy step to `docker stack deploy` using
-`deploy/dev/stack.yml`. Keep the same principle: CI holds deploy credentials only;
+`infra/stack.dev.yml`. Keep the same principle: CI holds deploy credentials only;
 app secrets remain managed outside Git (Docker secrets / host secret manager).
 
 ## Setup checklist (one-time)
@@ -113,7 +112,7 @@ app secrets remain managed outside Git (Docker secrets / host secret manager).
    - (Recommended) require PR review + passing `Validate` checks before merge to `main`.
    - (Recommended) restrict `production` environment to `main`.
 3. **Verify**
-   - Open a PR touching `deploy/**` or `apps/**` and confirm `Validate` runs.
+   - Open a PR touching `infra/stack.*.yml` or `apps/**` and confirm `Validate` runs.
    - Merge to `main` and confirm `Deploy` runs and host converges.
    - Run `Deploy` manually with a known-good `ref` to confirm rollback path.
 
@@ -122,7 +121,7 @@ app secrets remain managed outside Git (Docker secrets / host secret manager).
 ### Config validation (local / CI-parity)
 ```bash
 # dev overlay parse
-STACK_ROOT=$PWD docker stack config -c deploy/dev/stack.yml
+STACK_ROOT=$PWD docker stack config -c infra/stack.dev.yml
 
 # prod overlay parse (supply required prod-only guards)
 cp .env.example /tmp/obs-stack-ci.env
@@ -132,7 +131,7 @@ TLS_KEY_PATH=/tmp/tls/privkey.pem
 BASIC_AUTH_HTPASSWD_PATH=/tmp/nginx.htpasswd
 OBS_STACK_PUBLIC_HOST=obs.example.com
 EOF
-STACK_ROOT=$PWD docker stack config -c deploy/prod/stack.yml
+STACK_ROOT=$PWD docker stack config -c infra/stack.prod.yml
 ```
 
 ### Merge-to-main triggers deploy (acceptance)

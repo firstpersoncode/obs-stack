@@ -29,3 +29,5 @@ services:
         limits:
           cpus: '0.50'
           memory: 256M
+volumes:
+  redis_data: null

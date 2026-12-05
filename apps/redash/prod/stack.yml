@@ -3,14 +3,9 @@ services:
     image: redash/redash:26.9.0
     command: create_db
     environment:
-      REDASH_HOST: ${REDASH_HOST:-http://localhost:5000}
-      REDASH_LOG_LEVEL: INFO
-      REDASH_REDIS_URL: redis://redis:6379/0
       REDASH_DATABASE_URL: postgresql://${REDASH_DB_USER:-redash}:${REDASH_DB_PASSWORD:-change_me}@postgres:5432/${REDASH_DB_NAME:-redash}
       REDASH_SECRET_KEY: ${REDASH_SECRET_KEY:-change_me}
       REDASH_COOKIE_SECRET: ${REDASH_COOKIE_SECRET:-change_me}
-      REDASH_PROXIES_COUNT: 1
-      PYTHONUNBUFFERED: '1'
     networks:
     - obs
     deploy:
@@ -26,16 +21,9 @@ services:
     image: redash/redash:26.9.0
     command: server
     environment:
-      REDASH_HOST: ${REDASH_HOST:-http://127.0.0.1/redash}
-      SCRIPT_NAME: /redash
-      REDASH_LOG_LEVEL: INFO
-      REDASH_REDIS_URL: redis://redis:6379/0
       REDASH_DATABASE_URL: postgresql://${REDASH_DB_USER:-redash}:${REDASH_DB_PASSWORD:-change_me}@postgres:5432/${REDASH_DB_NAME:-redash}
       REDASH_SECRET_KEY: ${REDASH_SECRET_KEY:-change_me}
       REDASH_COOKIE_SECRET: ${REDASH_COOKIE_SECRET:-change_me}
-      REDASH_PROXIES_COUNT: 1
-      REDASH_RATELIMIT_ENABLED: 'false'
-      PYTHONUNBUFFERED: '1'
     networks:
     - obs
     healthcheck:
@@ -67,16 +55,9 @@ services:
     image: redash/redash:26.9.0
     command: worker
     environment:
-      REDASH_HOST: ${REDASH_HOST:-http://localhost:5000}
-      REDASH_LOG_LEVEL: INFO
-      REDASH_REDIS_URL: redis://redis:6379/0
       REDASH_DATABASE_URL: postgresql://${REDASH_DB_USER:-redash}:${REDASH_DB_PASSWORD:-change_me}@postgres:5432/${REDASH_DB_NAME:-redash}
       REDASH_SECRET_KEY: ${REDASH_SECRET_KEY:-change_me}
       REDASH_COOKIE_SECRET: ${REDASH_COOKIE_SECRET:-change_me}
-      REDASH_PROXIES_COUNT: 1
-      QUEUES: queries,scheduled_queries,celery
-      WORKERS_COUNT: '2'
-      PYTHONUNBUFFERED: '1'
     networks:
     - obs
     deploy:
@@ -100,14 +81,9 @@ services:
     image: redash/redash:26.9.0
     command: scheduler
     environment:
-      REDASH_HOST: ${REDASH_HOST:-http://localhost:5000}
-      REDASH_LOG_LEVEL: INFO
-      REDASH_REDIS_URL: redis://redis:6379/0
       REDASH_DATABASE_URL: postgresql://${REDASH_DB_USER:-redash}:${REDASH_DB_PASSWORD:-change_me}@postgres:5432/${REDASH_DB_NAME:-redash}
       REDASH_SECRET_KEY: ${REDASH_SECRET_KEY:-change_me}
       REDASH_COOKIE_SECRET: ${REDASH_COOKIE_SECRET:-change_me}
-      REDASH_PROXIES_COUNT: 1
-      PYTHONUNBUFFERED: '1'
     networks:
     - obs
     deploy:

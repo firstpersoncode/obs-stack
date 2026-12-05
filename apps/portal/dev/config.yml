@@ -1,2 +1,2 @@
-# portal - dev non-secret configuration
-# Secrets are in the global .env file
+# non-secret config (none)
+services: {}

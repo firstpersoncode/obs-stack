@@ -44,3 +44,6 @@ services:
         limits:
           cpus: '0.50'
           memory: 256M
+configs:
+  nginx_conf:
+    file: ./nginx.conf

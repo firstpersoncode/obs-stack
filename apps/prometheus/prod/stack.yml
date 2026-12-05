@@ -52,3 +52,8 @@ services:
         limits:
           cpus: '0.25'
           memory: 128M
+volumes:
+  prometheus_data: null
+configs:
+  prometheus_yml:
+    file: ../prometheus.swarm.yml

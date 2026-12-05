@@ -14,19 +14,11 @@ services:
     - -c
     - restore_command=wal-g wal-fetch %f %p
     environment:
-      POSTGRES_USER: ${REDASH_DB_USER:-redash}
       POSTGRES_PASSWORD: ${REDASH_DB_PASSWORD:-change_me}
-      POSTGRES_DB: ${REDASH_DB_NAME:-redash}
       APP_DB_PASSWORD: ${APP_DB_PASSWORD:-change_me}
       GRAFANA_DB_PASSWORD: ${GRAFANA_DB_PASSWORD:-change_me}
-      WALG_FILE_PREFIX: ${WALG_FILE_PREFIX:-/var/lib/postgresql/backups}
-      WALG_COMPRESSION_METHOD: ${WALG_COMPRESSION_METHOD:-lz4}
-      WALG_S3_PREFIX: ${WALG_S3_PREFIX:-}
       AWS_ACCESS_KEY_ID: ${AWS_ACCESS_KEY_ID:-}
       AWS_SECRET_ACCESS_KEY: ${AWS_SECRET_ACCESS_KEY:-}
-      AWS_ENDPOINT: ${AWS_ENDPOINT:-}
-      AWS_REGION: ${AWS_REGION:-}
-      AWS_S3_FORCE_PATH_STYLE: ${AWS_S3_FORCE_PATH_STYLE:-}
     volumes:
     - postgres_data:/var/lib/postgresql/data
     - ${STACK_ROOT:-.}/apps/postgres/init-appdb.sh:/docker-entrypoint-initdb.d/init-appdb.sh:ro
@@ -61,3 +53,5 @@ services:
         limits:
           cpus: '1.00'
           memory: 1024M
+volumes:
+  postgres_data: null

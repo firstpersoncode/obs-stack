@@ -1,3 +1,33 @@
-# redash - dev non-secret configuration
-# Secrets are in the global .env file
-REDASH_LOG_LEVEL: INFO
+services:
+  redash-init:
+    environment:
+      REDASH_HOST: http://localhost:5000
+      REDASH_LOG_LEVEL: INFO
+      REDASH_REDIS_URL: redis://redis:6379/0
+      REDASH_PROXIES_COUNT: 1
+      PYTHONUNBUFFERED: '1'
+  redash-server:
+    environment:
+      REDASH_HOST: http://127.0.0.1/redash
+      SCRIPT_NAME: /redash
+      REDASH_LOG_LEVEL: INFO
+      REDASH_REDIS_URL: redis://redis:6379/0
+      REDASH_PROXIES_COUNT: 1
+      REDASH_RATELIMIT_ENABLED: 'false'
+      PYTHONUNBUFFERED: '1'
+  redash-worker:
+    environment:
+      REDASH_HOST: http://localhost:5000
+      REDASH_LOG_LEVEL: INFO
+      REDASH_REDIS_URL: redis://redis:6379/0
+      REDASH_PROXIES_COUNT: 1
+      QUEUES: queries,scheduled_queries,celery
+      WORKERS_COUNT: '2'
+      PYTHONUNBUFFERED: '1'
+  redash-scheduler:
+    environment:
+      REDASH_HOST: http://localhost:5000
+      REDASH_LOG_LEVEL: INFO
+      REDASH_REDIS_URL: redis://redis:6379/0
+      REDASH_PROXIES_COUNT: 1
+      PYTHONUNBUFFERED: '1'

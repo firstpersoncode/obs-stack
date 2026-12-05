@@ -28,3 +28,8 @@ services:
         limits:
           cpus: '1.00'
           memory: 512M
+volumes:
+  loki_data: null
+configs:
+  loki_config:
+    file: ../loki-config.yaml

@@ -1,8 +1,6 @@
 services:
   cloudbeaver:
     image: dbeaver/cloudbeaver:24.3.0
-    environment:
-      CLOUDBEAVER_ROOT_URI: /cloudbeaver/
     volumes:
     - cloudbeaver_data:/opt/cloudbeaver/workspace
     - ${STACK_ROOT:-.}/apps/cloud-beaver/cloudbeaver.conf:/opt/cloudbeaver/conf/cloudbeaver.conf:ro
@@ -24,3 +22,5 @@ services:
         limits:
           cpus: ${CLOUDBEAVER_CPU_LIMIT:-1.00}
           memory: ${CLOUDBEAVER_MEM_LIMIT:-768M}
+volumes:
+  cloudbeaver_data: null

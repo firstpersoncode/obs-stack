@@ -11,7 +11,6 @@ on:
   push:
     branches: [main]
     paths:
-      - 'deploy/**'
       - 'Makefile'
       - '.env.example'
       - 'apps/**'
@@ -69,9 +68,9 @@ jobs:
             if [ -f "$ENV_FILE_PATH" ]; then
               set -a; . "$ENV_FILE_PATH"; set +a
             fi
-            STACK_ARGS="-c deploy/${ENV_PROFILE:-dev}/base.yml"
+            STACK_ARGS="-c infra/stack.${ENV_PROFILE:-dev}.yml"
             ENV_DIR="${ENV_PROFILE:-dev}"
-            for f in apps/*/$ENV_DIR/stack.yml apps/*/$ENV_DIR/stack.yml; do
+            for f in apps/*/$ENV_DIR/stack.yml apps/*/$ENV_DIR/config.yml; do
               [ -f "$f" ] && STACK_ARGS="$STACK_ARGS -c $f"
             done
             docker stack deploy --prune --resolve-image always $STACK_ARGS "${STACK_NAME:-obs-stack}"

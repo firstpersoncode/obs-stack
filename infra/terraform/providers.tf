@@ -24,8 +24,7 @@ provider "aws" {
 
 provider "azurerm" {
   features {}
-  skip_provider_registration = var.cloud_provider != "azure"
-  subscription_id            = "00000000-0000-0000-0000-000000000000"
+  subscription_id = var.cloud_provider == "azure" && var.azure_subscription_id != "" ? var.azure_subscription_id : "00000000-0000-0000-0000-000000000000"
 }
 
 provider "digitalocean" {

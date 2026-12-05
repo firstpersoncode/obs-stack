@@ -27,7 +27,7 @@ The following paths and responsibilities exist in the current repository:
 
 | Path | Responsibility |
 | --- | --- |
-| `deploy/{dev,prod}/base.yml` | Defines the Docker Swarm networks, volumes, and configs (shared base) |
+| `infra/stack.{dev,prod}.yml` | Defines the Docker Swarm networks, volumes, and configs (shared base) |
 | `apps/<service>/stack.yml` | Defines individual Docker Swarm services per app |
 | `.env.example` | Documents environment variables required by the Compose stack and agent MCP integrations |
 | `.gitignore` | Excludes local secrets, local data, logs, and generated dependencies |

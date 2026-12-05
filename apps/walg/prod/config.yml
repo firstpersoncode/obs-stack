@@ -1,3 +1,16 @@
-# walg - prod non-secret configuration
-# Secrets are in the global .env file
-WALG_RETAIN_BACKUPS: 7
+services:
+  wal-g-backup:
+    environment:
+      PGHOST: postgres
+      PGPORT: '5432'
+      PGUSER: redash
+      PGDATABASE: postgres
+      PGDATA: /var/lib/postgresql/data
+      WALG_FILE_PREFIX: /var/lib/postgresql/backups
+      WALG_COMPRESSION_METHOD: lz4
+      WALG_S3_PREFIX: ''
+      AWS_ENDPOINT: ''
+      AWS_REGION: ''
+      AWS_S3_FORCE_PATH_STYLE: ''
+      WALG_RETAIN_BACKUPS: '7'
+      WALG_BASEBACKUP_INTERVAL_SECONDS: '86400'

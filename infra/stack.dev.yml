@@ -1,0 +1,4 @@
+networks:
+  obs:
+    driver: overlay
+    attachable: true

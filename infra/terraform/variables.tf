@@ -130,6 +130,11 @@ variable "aws_instance_profile_name" {
 }
 
 # Azure
+variable "azure_subscription_id" {
+  description = "Azure subscription ID (azure provider only)."
+  type        = string
+  default     = ""
+}
 variable "azure_resource_group_name" {
   type    = string
   default = ""

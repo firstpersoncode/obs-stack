@@ -22,3 +22,8 @@ services:
         limits:
           cpus: '0.50'
           memory: 256M
+volumes:
+  alloy_data: null
+configs:
+  alloy_config:
+    file: ../config.alloy

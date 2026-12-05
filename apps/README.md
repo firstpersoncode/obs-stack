@@ -23,7 +23,7 @@ apps/
 
 ## Usage
 
-Stack files (deploy/dev/stack.yml, deploy/prod/stack.yml) reference these files via `${STACK_ROOT:-.}/apps/...` volume mounts. All configs are mounted read-only (`:ro`).
+Base stack files (`infra/stack.dev.yml`, `infra/stack.prod.yml`) define shared networks/volumes/configs. Per-app stack files live in `apps/<service>/{dev,prod}/stack.yml`.
 
 ## Conventions
 

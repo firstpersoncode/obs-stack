@@ -4,11 +4,11 @@ Status: **Complete.** Swarm is the only deployment mode. Compose mode has been r
 
 ## Summary
 
-obs-stack migrated from Docker Compose to Docker Swarm as the sole deployment mode. All services are deployed via `docker stack deploy` using stack files in `deploy/dev/stack.yml` and `deploy/prod/stack.yml`.
+obs-stack migrated from Docker Compose to Docker Swarm as the sole deployment mode. All services are deployed via `docker stack deploy` using stack files in `infra/stack.dev.yml` and `infra/stack.prod.yml`.
 
 ## Key changes
 
-- Removed `compose.yaml` and `deploy/{dev,prod}/compose.yaml` overlays.
+- Removed `compose.yaml` and legacy deploy overlays.
 - All services now have `deploy.resources.limits` (CPU + memory).
 - Stateful services (Postgres, Redis) use placement constraints (`node.role == manager`).
 - Stateless services (Redash, CloudBeaver, RedisInsight, client apps) can run on any node.
