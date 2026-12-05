@@ -13,8 +13,6 @@ on:
     paths:
       - 'compose.yaml'
       - 'deploy/**'
-      - 'gitops/**'
-      - 'infra/gitops/**'
       - 'Makefile'
       - '.env.example'
       - 'config/**'
