@@ -93,6 +93,7 @@ jobs:
               truthy: disable
               line-length: {max: 200}
               empty-lines: {max: 1}
+              indentation: {indent-sequences: consistent, spaces: consistent}
 
       - name: Setup Terraform
         uses: hashicorp/setup-terraform@v3
