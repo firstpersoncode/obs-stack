@@ -58,8 +58,9 @@ jobs:
           STACK_NAME: obs-stack
         run: |
           set -euo pipefail
+          ENV_PROFILE="${{ github.event.inputs.env_profile || 'prod' }}"
           ssh -o StrictHostKeyChecking=accept-new "${DEPLOY_USER}@${DEPLOY_HOST}" \
-            "DEPLOY_PATH='${DEPLOY_PATH}' DEPLOY_REF='${DEPLOY_REF}' ENV_FILE='${ENV_FILE}' ENV_PROFILE='${{ github.event.inputs.env_profile || 'prod' }}' STACK_NAME='${STACK_NAME}' bash -s" <<'REMOTE'
+            "DEPLOY_PATH='${DEPLOY_PATH}' DEPLOY_REF='${DEPLOY_REF}' ENV_FILE='${ENV_FILE}' ENV_PROFILE='${ENV_PROFILE}' STACK_NAME='${STACK_NAME}' bash -s" <<'REMOTE'
             set -euo pipefail
             cd "${DEPLOY_PATH:-/opt/obs-stack}"
             git fetch --all --prune
