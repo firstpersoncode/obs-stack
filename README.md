@@ -1,6 +1,25 @@
 # obs-stack
 
+obs-stack is a PaaS (Platform as a Service): a single-machine-first platform that hosts client applications, cache, queues/Kafka, and the observability stack, with obs-stack as the single entry point (Nginx + TLS + load balancing) for all client traffic. Client production databases and file/object storage remain external by default (managed cloud providers); obs-stack hosts them only for small/MVP clients with best-effort durability.
+
 Local data/observability stack (Docker Compose): Grafana, Prometheus, Loki, Alloy, Redash, Postgres, Redis, RedisInsight, CloudBeaver, Nginx gateway + static portal.
+
+## Platform boundary
+
+Hosted by obs-stack:
+- Client applications (containers)
+- Cache (Redis) and queues (Kafka for small/MVP clients)
+- obs-stack metadata (Redash, Grafana, Prometheus, Loki, Alloy)
+- Local application database for dev/testing (`appdb`)
+
+External by default (client-managed):
+- Client production databases (Neon, Supabase, etc.)
+- File/object storage (S3, R2, etc.)
+- Enterprise Kafka and any HA/replicated/compliance-bound data
+
+Machine model: single machine first; multi-machine via Docker Swarm when needed. Autoscaling is not provided on a single machine. Provisioning is zero-touch via Terraform + cloud-init (future phase).
+
+See the ADR in Notion: "ADR: obs-stack as PaaS — Product Direction and Architecture Boundary".
 
 ## Dev
 
@@ -24,6 +43,7 @@ Notes:
 - Use `make up` (or `compose.yaml + deploy/dev/compose.yaml`). Root `compose.yaml` is the shared base only.
 - `.env.example` is the committed dev env template; `.env` is local (gitignored). Never commit secrets.
 - Grafana metadata is stored in Postgres (`grafana` DB on `postgres`), not SQLite. `grafana_data` volume remains for plugins/cache only.
+- Every service has `deploy.resources.limits` (CPU + memory) to prevent a single container from starving the stack. Defaults are sized by role (infra higher, observability medium, gateway low); app/client services (Redash, CloudBeaver, RedisInsight) are configurable via env vars (`APP_CPU_LIMIT`/`APP_MEM_LIMIT` as fallback, or per-service `REDASH_*`/`CLOUDBEAVER_*`/`REDISINSIGHT_*` overrides). See `.env.example`. Verify with `docker stats`.
 
 ## Grafana Postgres backend
 
@@ -127,6 +147,13 @@ Prod profile: TLS gateway 80/443 only, basic auth (defense-in-depth), internal s
 - `deploy/prod/` — prod overlay + nginx config + env template (Phase A)
 - `apps/portal/` — static portal (`index.html`, `services.json`)
 - `Makefile` — `ENV=dev|prod` entrypoint
+
+## GitOps CI/CD
+
+- `validate.yml` — PR/push gate: validates dev+prod compose config and runs a dev smoke test (path-filtered to config changes).
+- `deploy.yml` — deploys to the target host on merge to `main` (or manual `workflow_dispatch` with a specific `ref` for rollback). CI holds only deploy SSH credentials; app secrets stay in a host env file outside the repo.
+- Rollback: revert the bad commit on `main` (auto-redeploy) or re-run Deploy with a known-good `ref`. See `docs/rollback.md`.
+- Pipeline/secrets/setup details: `docs/gitops-pipeline.md`.
 
 ## Ops notes
 

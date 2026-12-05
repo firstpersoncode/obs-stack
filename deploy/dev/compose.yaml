@@ -30,14 +30,29 @@ services:
       AWS_S3_FORCE_PATH_STYLE: ${AWS_S3_FORCE_PATH_STYLE:-}
     ports:
       - "127.0.0.1:5433:5432"
+    deploy:
+      resources:
+        limits:
+          cpus: "1.00"
+          memory: "1024M"
 
   redis:
     ports:
       - "127.0.0.1:6380:6379"
+    deploy:
+      resources:
+        limits:
+          cpus: "0.50"
+          memory: "256M"
 
   cloudbeaver:
     environment:
       CLOUDBEAVER_ROOT_URI: /cloudbeaver/
+    deploy:
+      resources:
+        limits:
+          cpus: "${CLOUDBEAVER_CPU_LIMIT:-${APP_CPU_LIMIT:-1.00}}"
+          memory: "${CLOUDBEAVER_MEM_LIMIT:-${APP_MEM_LIMIT:-768M}}"
 
   redisinsight:
     ports:
@@ -47,6 +62,11 @@ services:
       RI_ACCEPT_TERMS_AND_CONDITIONS: "true"
       RI_REDIS_HOST: redis
       RI_REDIS_PORT: "6379"
+    deploy:
+      resources:
+        limits:
+          cpus: "${REDISINSIGHT_CPU_LIMIT:-${APP_CPU_LIMIT:-0.50}}"
+          memory: "${REDISINSIGHT_MEM_LIMIT:-${APP_MEM_LIMIT:-512M}}"
 
   wal-g-backup:
     environment:
@@ -59,6 +79,11 @@ services:
       AWS_ENDPOINT: ${AWS_ENDPOINT:-}
       AWS_REGION: ${AWS_REGION:-}
       AWS_S3_FORCE_PATH_STYLE: ${AWS_S3_FORCE_PATH_STYLE:-}
+    deploy:
+      resources:
+        limits:
+          cpus: "0.50"
+          memory: "256M"
 
   redash-init:
     environment:
@@ -70,6 +95,11 @@ services:
       REDASH_COOKIE_SECRET: ${REDASH_COOKIE_SECRET}
       REDASH_PROXIES_COUNT: 1
       PYTHONUNBUFFERED: "1"
+    deploy:
+      resources:
+        limits:
+          cpus: "${REDASH_INIT_CPU_LIMIT:-${APP_CPU_LIMIT:-0.50}}"
+          memory: "${REDASH_INIT_MEM_LIMIT:-${APP_MEM_LIMIT:-512M}}"
 
   redash-server:
     ports:
@@ -85,6 +115,11 @@ services:
       REDASH_PROXIES_COUNT: 1
       REDASH_RATELIMIT_ENABLED: "false"
       PYTHONUNBUFFERED: "1"
+    deploy:
+      resources:
+        limits:
+          cpus: "${REDASH_SERVER_CPU_LIMIT:-${APP_CPU_LIMIT:-1.00}}"
+          memory: "${REDASH_SERVER_MEM_LIMIT:-${APP_MEM_LIMIT:-1024M}}"
 
   redash-worker:
     environment:
@@ -98,6 +133,11 @@ services:
       QUEUES: "queries,scheduled_queries,celery"
       WORKERS_COUNT: "2"
       PYTHONUNBUFFERED: "1"
+    deploy:
+      resources:
+        limits:
+          cpus: "${REDASH_WORKER_CPU_LIMIT:-${APP_CPU_LIMIT:-1.00}}"
+          memory: "${REDASH_WORKER_MEM_LIMIT:-${APP_MEM_LIMIT:-1024M}}"
 
   redash-scheduler:
     environment:
@@ -109,6 +149,11 @@ services:
       REDASH_COOKIE_SECRET: ${REDASH_COOKIE_SECRET}
       REDASH_PROXIES_COUNT: 1
       PYTHONUNBUFFERED: "1"
+    deploy:
+      resources:
+        limits:
+          cpus: "${REDASH_SCHEDULER_CPU_LIMIT:-${APP_CPU_LIMIT:-0.50}}"
+          memory: "${REDASH_SCHEDULER_MEM_LIMIT:-${APP_MEM_LIMIT:-512M}}"
 
   grafana:
     ports:
@@ -125,6 +170,11 @@ services:
       GF_DATABASE_USER: grafana
       GF_DATABASE_PASSWORD: ${GRAFANA_DB_PASSWORD:-change_me}
       GF_DATABASE_SSL_MODE: disable
+    deploy:
+      resources:
+        limits:
+          cpus: "1.00"
+          memory: "512M"
 
   prometheus:
     command:
@@ -136,14 +186,29 @@ services:
       - "--web.external-url=http://127.0.0.1/prometheus/"
     ports:
       - "127.0.0.1:9090:9090"
+    deploy:
+      resources:
+        limits:
+          cpus: "1.00"
+          memory: "1024M"
 
   loki:
     ports:
       - "127.0.0.1:3100:3100"
+    deploy:
+      resources:
+        limits:
+          cpus: "1.00"
+          memory: "512M"
 
   alloy:
     ports:
       - "127.0.0.1:12345:12345"
+    deploy:
+      resources:
+        limits:
+          cpus: "0.50"
+          memory: "256M"
 
   nginx:
     ports:
@@ -156,3 +221,8 @@ services:
       interval: 15s
       timeout: 5s
       retries: 5
+    deploy:
+      resources:
+        limits:
+          cpus: "0.25"
+          memory: "128M"

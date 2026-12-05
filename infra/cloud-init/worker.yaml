@@ -1,0 +1,70 @@
+# cloud-config
+# obs-stack Swarm WORKER — cloud-init (identical for dev and prod).
+# Rendered by Terraform templatefile(). No secret VALUES embedded.
+# Installs Docker, fetches join token via instance identity, joins Swarm.
+#
+# Template vars:
+#   hostname, ssh_public_key, admin_cidr, vpc_cidr, manager_ip,
+#   secret_path, secret_get_script
+
+hostname: ${hostname}
+fqdn: ${hostname}
+manage_etc_hosts: true
+
+users:
+  - name: deploy
+    groups: [docker, sudo]
+    shell: /bin/bash
+    sudo: "ALL=(ALL) NOPASSWD:ALL"
+    ssh_authorized_keys:
+      - ${ssh_public_key}
+
+package_update: true
+package_upgrade: false
+
+packages:
+  - ufw
+  - curl
+  - ca-certificates
+  - gnupg
+  - lsb-release
+  - jq
+
+write_files:
+  - path: /etc/ssh/sshd_config.d/99-obs-stack.conf
+    permissions: "0644"
+    content: |
+      PasswordAuthentication no
+      KbdInteractiveAuthentication no
+      PermitRootLogin no
+      PubkeyAuthentication yes
+      AuthenticationMethods publickey
+  - path: /usr/local/bin/obs-secret-get
+    permissions: "0755"
+    content: |
+      #!/usr/bin/env bash
+      set -euo pipefail
+${secret_get_script}
+      obs_secret_get "$1"
+
+runcmd:
+  - [ bash, -lc, "systemctl restart ssh || systemctl restart sshd || true" ]
+  - [ bash, -lc, "curl -fsSL https://get.docker.com | sh" ]
+  - [ bash, -lc, "systemctl enable --now docker" ]
+  - [ bash, -lc, "usermod -aG docker deploy" ]
+  # Firewall: SSH from admin, Swarm ports from VPC only (no public 80/443)
+  - [ bash, -lc, "ufw default deny incoming" ]
+  - [ bash, -lc, "ufw default allow outgoing" ]
+  - [ bash, -lc, "ufw allow from ${admin_cidr} to any port 22 proto tcp" ]
+  - [ bash, -lc, "ufw allow from ${vpc_cidr} to any port 2377 proto tcp" ]
+  - [ bash, -lc, "ufw allow from ${vpc_cidr} to any port 7946 proto tcp" ]
+  - [ bash, -lc, "ufw allow from ${vpc_cidr} to any port 7946 proto udp" ]
+  - [ bash, -lc, "ufw allow from ${vpc_cidr} to any port 4789 proto udp" ]
+  - [ bash, -lc, "ufw --force enable" ]
+  # Wait for manager reachability + join token availability, then join (retry ~10 min)
+  - [ bash, -lc, "set -euo pipefail; for i in $(seq 1 60); do if docker info 2>/dev/null | grep -q 'Swarm: active'; then exit 0; fi; if /usr/local/bin/obs-secret-get '${secret_path}/swarm/worker-join-token' >/tmp/obs-join.token 2>/dev/null && [ -s /tmp/obs-join.token ]; then break; fi; sleep 10; done; test -s /tmp/obs-join.token" ]
+  - [ bash, -lc, "set -euo pipefail; if docker info 2>/dev/null | grep -q 'Swarm: active'; then exit 0; fi; TOKEN=$(cat /tmp/obs-join.token); docker swarm join --token \"$TOKEN\" ${manager_ip}:2377; rm -f /tmp/obs-join.token" ]
+  - [ bash, -lc, "mkdir -p /etc/obs-stack && echo '${hostname}' > /etc/obs-stack/node-role-worker" ]
+  - [ bash, -lc, "echo \"obs-stack worker ready $(date -u +%FT%TZ)\" > /var/log/obs-stack-provision.log" ]
+
+final_message: "obs-stack worker provisioned and joined Swarm."
