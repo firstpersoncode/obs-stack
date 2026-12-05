@@ -144,7 +144,7 @@ Prod profile: TLS gateway 80/443 only, basic auth (defense-in-depth), internal s
 
 - `infra/stack.dev.yml` — dev Swarm base (networks, volumes, configs)
 - `infra/stack.prod.yml` — prod Swarm base (networks, volumes, configs)
-- `apps/<service>/stack.yml` — per-service Swarm stack definition
+- `apps/<service>/{dev,prod}/stack.yml` — per-service Swarm stack definition
 - `apps/` — all service configuration files (organized by service)
 - `apps/portal/` — static portal (`index.html`, `services.json`)
 - `infra/terraform/` — unified Terraform (dev/prod) + provider modules (libvirt/hetzner/aws/azure/digitalocean)
