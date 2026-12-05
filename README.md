@@ -1,8 +1,8 @@
 # obs-stack
 
-obs-stack is a PaaS (Platform as a Service): a single-machine-first platform that hosts client applications, cache, queues/Kafka, and the observability stack, with obs-stack as the single entry point (Nginx + TLS + load balancing) for all client traffic. Client production databases and file/object storage remain external by default (managed cloud providers); obs-stack hosts them only for small/MVP clients with best-effort durability.
+obs-stack is a Docker Swarm based Platform-as-a-Service (PaaS): a multi-machine-first platform that hosts client applications, cache, queues/Kafka, and the observability stack, with obs-stack as the single entry point (Nginx + TLS + load balancing) for all client traffic. Client production databases and file/object storage remain external by default (managed cloud providers); obs-stack hosts them only for small/MVP clients with best-effort durability.
 
-Local data/observability stack (Docker Compose): Grafana, Prometheus, Loki, Alloy, Redash, Postgres, Redis, RedisInsight, CloudBeaver, Nginx gateway + static portal.
+Services run across Swarm nodes via placement constraints. Grafana, Nginx, Prometheus, and Loki stay on the manager (obs-stack node). All other services — Redash, Postgres, Redis, CloudBeaver, RedisInsight, and client apps — are stateless or volume-pinned and can run on any node.
 
 ## Platform boundary
 
