@@ -1,6 +1,13 @@
-# Local development observability stack for Hermes agents.
-# Target: macOS via OrbStack Docker. All services bound to loopback.
+# Shared base compose for obs-stack (dev + prod profiles).
 # Pinned versions; do not use latest.
+#
+# Use make (ENV=dev|prod) as the normal entrypoint.
+# - dev:  compose.yaml + deploy/dev/compose.yaml
+# - prod: compose.yaml + deploy/prod/compose.yaml
+#
+# This file is the shared structural base only:
+# images, container names, restart policies, networks, volumes, shared commands/healthchecks.
+# Profile-specific env/ports/URLs/secrets live in the deploy/* overlays (no prod fallback from here).
 
 name: obs-stack
 
@@ -23,16 +30,9 @@ services:
     image: postgres:16-alpine
     container_name: redash-postgres
     restart: unless-stopped
-    environment:
-      POSTGRES_USER: redash
-      POSTGRES_PASSWORD: ${REDASH_DB_PASSWORD}
-      POSTGRES_DB: redash
-      APP_DB_PASSWORD: ${APP_DB_PASSWORD:-change_me}
     volumes:
       - redash_postgres_data:/var/lib/postgresql/data
       - ./database/postgres/init-appdb.sh:/docker-entrypoint-initdb.d/init-appdb.sh:ro
-    ports:
-      - "127.0.0.1:5433:5432"
     networks: [obs]
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U redash -d redash"]
@@ -46,8 +46,6 @@ services:
     container_name: redis
     restart: unless-stopped
     command: ["redis-server", "/usr/local/etc/redis/redis.conf"]
-    ports:
-      - "127.0.0.1:6380:6379"
     volumes:
       - redis_data:/data
       - ./database/redis/redis.conf:/usr/local/etc/redis/redis.conf:ro
@@ -63,8 +61,6 @@ services:
     image: dbeaver/cloudbeaver:24.3.0
     container_name: cloudbeaver
     restart: unless-stopped
-    environment:
-      CLOUDBEAVER_ROOT_URI: /cloudbeaver/
     volumes:
       - cloudbeaver_data:/opt/cloudbeaver/workspace
       - ./apps/cloud-beaver/cloudbeaver.conf:/opt/cloudbeaver/conf/cloudbeaver.conf:ro
@@ -87,15 +83,6 @@ services:
         condition: service_healthy
       redis:
         condition: service_healthy
-    environment:
-      REDASH_HOST: http://localhost:5000
-      REDASH_LOG_LEVEL: INFO
-      REDASH_REDIS_URL: redis://redis:6379/0
-      REDASH_DATABASE_URL: postgresql://redash:${REDASH_DB_PASSWORD}@redash-postgres:5432/redash
-      REDASH_SECRET_KEY: ${REDASH_SECRET_KEY}
-      REDASH_COOKIE_SECRET: ${REDASH_COOKIE_SECRET}
-      REDASH_PROXIES_COUNT: 1
-      PYTHONUNBUFFERED: "1"
     networks: [obs]
 
   # ---------- Redash server ----------
@@ -111,19 +98,6 @@ services:
         condition: service_healthy
       redis:
         condition: service_healthy
-    ports:
-      - "127.0.0.1:5000:5000"
-    environment:
-      REDASH_HOST: http://127.0.0.1/redash
-      SCRIPT_NAME: /redash
-      REDASH_LOG_LEVEL: INFO
-      REDASH_REDIS_URL: redis://redis:6379/0
-      REDASH_DATABASE_URL: postgresql://redash:${REDASH_DB_PASSWORD}@redash-postgres:5432/redash
-      REDASH_SECRET_KEY: ${REDASH_SECRET_KEY}
-      REDASH_COOKIE_SECRET: ${REDASH_COOKIE_SECRET}
-      REDASH_PROXIES_COUNT: 1
-      REDASH_RATELIMIT_ENABLED: "false"
-      PYTHONUNBUFFERED: "1"
     networks: [obs]
 
   # ---------- Redash worker ----------
@@ -139,17 +113,6 @@ services:
         condition: service_healthy
       redis:
         condition: service_healthy
-    environment:
-      REDASH_HOST: http://localhost:5000
-      REDASH_LOG_LEVEL: INFO
-      REDASH_REDIS_URL: redis://redis:6379/0
-      REDASH_DATABASE_URL: postgresql://redash:${REDASH_DB_PASSWORD}@redash-postgres:5432/redash
-      REDASH_SECRET_KEY: ${REDASH_SECRET_KEY}
-      REDASH_COOKIE_SECRET: ${REDASH_COOKIE_SECRET}
-      REDASH_PROXIES_COUNT: 1
-      QUEUES: "queries,scheduled_queries,celery"
-      WORKERS_COUNT: "2"
-      PYTHONUNBUFFERED: "1"
     networks: [obs]
 
   # ---------- Redash scheduler ----------
@@ -163,15 +126,6 @@ services:
         condition: service_healthy
       redis:
         condition: service_healthy
-    environment:
-      REDASH_HOST: http://localhost:5000
-      REDASH_LOG_LEVEL: INFO
-      REDASH_REDIS_URL: redis://redis:6379/0
-      REDASH_DATABASE_URL: postgresql://redash:${REDASH_DB_PASSWORD}@redash-postgres:5432/redash
-      REDASH_SECRET_KEY: ${REDASH_SECRET_KEY}
-      REDASH_COOKIE_SECRET: ${REDASH_COOKIE_SECRET}
-      REDASH_PROXIES_COUNT: 1
-      PYTHONUNBUFFERED: "1"
     networks: [obs]
 
   # ---------- Grafana ----------
@@ -179,17 +133,9 @@ services:
     image: grafana/grafana:11.4.0
     container_name: grafana
     restart: unless-stopped
-    ports:
-      - "127.0.0.1:3000:3000"
-    environment:
-      GF_SECURITY_ADMIN_USER: ${GRAFANA_ADMIN_USER}
-      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD}
-      GF_USERS_ALLOW_SIGN_UP: "false"
-      GF_SERVER_ROOT_URL: http://127.0.0.1/grafana/
-      GF_SERVER_SERVE_FROM_SUB_PATH: "true"
     volumes:
       - grafana_data:/var/lib/grafana
-      - ./observer/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./apps/observer/grafana/provisioning:/etc/grafana/provisioning:ro
     networks: [obs]
     healthcheck:
       test: ["CMD-SHELL", "wget -qO- http://localhost:3000/api/health || exit 1"]
@@ -202,17 +148,8 @@ services:
     image: prom/prometheus:v2.55.1
     container_name: prometheus
     restart: unless-stopped
-    command:
-      - "--config.file=/etc/prometheus/prometheus.yml"
-      - "--storage.tsdb.path=/prometheus"
-      - "--storage.tsdb.retention.time=7d"
-      - "--web.listen-address=0.0.0.0:9090"
-      - "--web.route-prefix=/prometheus"
-      - "--web.external-url=http://127.0.0.1/prometheus/"
-    ports:
-      - "127.0.0.1:9090:9090"
     volumes:
-      - ./observer/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - ./apps/observer/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
       - prometheus_data:/prometheus
     networks: [obs]
     healthcheck:
@@ -239,10 +176,8 @@ services:
     container_name: loki
     restart: unless-stopped
     command: ["-config.file=/etc/loki/loki-config.yaml"]
-    ports:
-      - "127.0.0.1:3100:3100"
     volumes:
-      - ./observer/loki/loki-config.yaml:/etc/loki/loki-config.yaml:ro
+      - ./apps/observer/loki/loki-config.yaml:/etc/loki/loki-config.yaml:ro
       - loki_data:/loki
     networks: [obs]
     healthcheck:
@@ -261,10 +196,8 @@ services:
       - "/etc/alloy/config.alloy"
       - "--server.http.listen-addr=0.0.0.0:12345"
       - "--storage.path=/var/lib/alloy/data"
-    ports:
-      - "127.0.0.1:12345:12345"
     volumes:
-      - ./observer/alloy/config.alloy:/etc/alloy/config.alloy:ro
+      - ./apps/observer/alloy/config.alloy:/etc/alloy/config.alloy:ro
       - /var/run/docker.sock:/var/run/docker.sock:ro
       - alloy_data:/var/lib/alloy/data
     networks: [obs]
@@ -276,18 +209,8 @@ services:
     image: nginx:1.27-alpine
     container_name: nginx-gateway
     restart: unless-stopped
-    ports:
-      - "127.0.0.1:80:80"
-    volumes:
-      - ./apps/nginx/nginx.conf:/etc/nginx/nginx.conf:ro
-      - ./apps/portal:/usr/share/nginx/html/portal:ro
     networks: [obs]
     depends_on:
       - grafana
       - redash-server
       - prometheus
-    healthcheck:
-      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1/health || exit 1"]
-      interval: 15s
-      timeout: 5s
-      retries: 5

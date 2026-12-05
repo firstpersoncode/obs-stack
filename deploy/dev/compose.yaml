@@ -1,0 +1,120 @@
+# obs-stack dev compose overlay
+# -----------------------------
+# Local-dev profile overlay.
+# Adds dev-only host port publishes and local/dev env/defaults on top of the shared base.
+#
+# Preferred entrypoint:
+#   make up
+#   # or: make up ENV=dev
+#
+# Equivalent raw docker compose:
+#   docker compose --env-file .env -f compose.yaml -f deploy/dev/compose.yaml up -d
+
+services:
+  redash-postgres:
+    environment:
+      POSTGRES_USER: redash
+      POSTGRES_PASSWORD: ${REDASH_DB_PASSWORD}
+      POSTGRES_DB: redash
+      APP_DB_PASSWORD: ${APP_DB_PASSWORD:-change_me}
+    ports:
+      - "127.0.0.1:5433:5432"
+
+  redis:
+    ports:
+      - "127.0.0.1:6380:6379"
+
+  cloudbeaver:
+    environment:
+      CLOUDBEAVER_ROOT_URI: /cloudbeaver/
+
+  redash-init:
+    environment:
+      REDASH_HOST: http://localhost:5000
+      REDASH_LOG_LEVEL: INFO
+      REDASH_REDIS_URL: redis://redis:6379/0
+      REDASH_DATABASE_URL: postgresql://redash:${REDASH_DB_PASSWORD}@redash-postgres:5432/redash
+      REDASH_SECRET_KEY: ${REDASH_SECRET_KEY}
+      REDASH_COOKIE_SECRET: ${REDASH_COOKIE_SECRET}
+      REDASH_PROXIES_COUNT: 1
+      PYTHONUNBUFFERED: "1"
+
+  redash-server:
+    ports:
+      - "127.0.0.1:5000:5000"
+    environment:
+      REDASH_HOST: http://127.0.0.1/redash
+      SCRIPT_NAME: /redash
+      REDASH_LOG_LEVEL: INFO
+      REDASH_REDIS_URL: redis://redis:6379/0
+      REDASH_DATABASE_URL: postgresql://redash:${REDASH_DB_PASSWORD}@redash-postgres:5432/redash
+      REDASH_SECRET_KEY: ${REDASH_SECRET_KEY}
+      REDASH_COOKIE_SECRET: ${REDASH_COOKIE_SECRET}
+      REDASH_PROXIES_COUNT: 1
+      REDASH_RATELIMIT_ENABLED: "false"
+      PYTHONUNBUFFERED: "1"
+
+  redash-worker:
+    environment:
+      REDASH_HOST: http://localhost:5000
+      REDASH_LOG_LEVEL: INFO
+      REDASH_REDIS_URL: redis://redis:6379/0
+      REDASH_DATABASE_URL: postgresql://redash:${REDASH_DB_PASSWORD}@redash-postgres:5432/redash
+      REDASH_SECRET_KEY: ${REDASH_SECRET_KEY}
+      REDASH_COOKIE_SECRET: ${REDASH_COOKIE_SECRET}
+      REDASH_PROXIES_COUNT: 1
+      QUEUES: "queries,scheduled_queries,celery"
+      WORKERS_COUNT: "2"
+      PYTHONUNBUFFERED: "1"
+
+  redash-scheduler:
+    environment:
+      REDASH_HOST: http://localhost:5000
+      REDASH_LOG_LEVEL: INFO
+      REDASH_REDIS_URL: redis://redis:6379/0
+      REDASH_DATABASE_URL: postgresql://redash:${REDASH_DB_PASSWORD}@redash-postgres:5432/redash
+      REDASH_SECRET_KEY: ${REDASH_SECRET_KEY}
+      REDASH_COOKIE_SECRET: ${REDASH_COOKIE_SECRET}
+      REDASH_PROXIES_COUNT: 1
+      PYTHONUNBUFFERED: "1"
+
+  grafana:
+    ports:
+      - "127.0.0.1:3000:3000"
+    environment:
+      GF_SECURITY_ADMIN_USER: ${GRAFANA_ADMIN_USER}
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD}
+      GF_USERS_ALLOW_SIGN_UP: "false"
+      GF_SERVER_ROOT_URL: http://127.0.0.1/grafana/
+      GF_SERVER_SERVE_FROM_SUB_PATH: "true"
+
+  prometheus:
+    command:
+      - "--config.file=/etc/prometheus/prometheus.yml"
+      - "--storage.tsdb.path=/prometheus"
+      - "--storage.tsdb.retention.time=7d"
+      - "--web.listen-address=0.0.0.0:9090"
+      - "--web.route-prefix=/prometheus"
+      - "--web.external-url=http://127.0.0.1/prometheus/"
+    ports:
+      - "127.0.0.1:9090:9090"
+
+  loki:
+    ports:
+      - "127.0.0.1:3100:3100"
+
+  alloy:
+    ports:
+      - "127.0.0.1:12345:12345"
+
+  nginx:
+    ports:
+      - "127.0.0.1:80:80"
+    volumes:
+      - ${NGINX_CONF:-./deploy/dev/nginx.conf}:/etc/nginx/nginx.conf:ro
+      - ./apps/portal:/usr/share/nginx/html/portal:ro
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1/health || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 5

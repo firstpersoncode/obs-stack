@@ -30,16 +30,17 @@ The following paths and responsibilities exist in the current repository:
 | `compose.yaml` | Defines the Docker Compose services, networks, volumes, images, ports, health checks, and dependencies |
 | `.env.example` | Documents environment variables required by the Compose stack and agent MCP integrations |
 | `.gitignore` | Excludes local secrets, local data, logs, and generated dependencies |
-| `apps/nginx/nginx.conf` | Nginx reverse proxy and local application gateway |
+| `deploy/dev/nginx.conf` | Nginx gateway config for local dev (default `NGINX_CONF`) |
+| `deploy/prod/nginx.conf` | Nginx gateway config for production hardening profile |
 | `apps/cloud-beaver/cloudbeaver.conf` | CloudBeaver server and application configuration |
 | `apps/cloud-beaver/initial-data-sources.conf` | Initial read only AppDB connection for CloudBeaver |
 | `apps/redash/provision-redash-datasource.sh` | Idempotent Redash datasource provisioning script |
 | `database/postgres/init-appdb.sh` | First initialization of the local AppDB, sample tables/data, and read only database role |
 | `database/redis/redis.conf` | Redis persistence, memory, and runtime configuration |
-| `observer/prometheus/prometheus.yml` | Prometheus scrape configuration |
-| `observer/loki/loki-config.yaml` | Loki storage, schema, and retention configuration |
-| `observer/alloy/config.alloy` | Docker container log discovery and forwarding to Loki |
-| `observer/grafana/provisioning/datasources/datasources.yaml` | Grafana Prometheus and Loki datasource provisioning |
+| `apps/observer/prometheus/prometheus.yml` | Prometheus scrape configuration |
+| `apps/observer/loki/loki-config.yaml` | Loki storage, schema, and retention configuration |
+| `apps/observer/alloy/config.alloy` | Docker container log discovery and forwarding to Loki |
+| `apps/observer/grafana/provisioning/datasources/datasources.yaml` | Grafana Prometheus and Loki datasource provisioning |
 
 Always inspect the current tree before relying on this list. Do not assume an undocumented path, dashboard, script, or service exists.
 
@@ -85,7 +86,7 @@ The Compose file currently publishes several service ports directly on loopback 
 
 ### 3.3 Request routing
 
-Nginx is configured in `apps/nginx/nginx.conf` and listens on port 80.
+Nginx config is selected by deployment profile: `deploy/dev/nginx.conf` for local dev (base compose default, `NGINX_CONF` override) and `deploy/prod/nginx.conf` for the production override. Use `make` with `ENV=dev|prod` as the normal entrypoint (see `README.md`). The gateway listens on port 80 in dev; production terminates TLS on 80/443 per the production override.
 
 | Local path | Backend |
 | --- | --- |
@@ -125,12 +126,12 @@ Do not assume Redis databases, key prefixes, queue names, or application ownersh
 
 ### 3.6 Metrics and logs
 
-Prometheus is configured by `observer/prometheus/prometheus.yml`. The current scrape jobs are:
+Prometheus is configured by `apps/observer/prometheus/prometheus.yml`. The current scrape jobs are:
 
 - Prometheus itself.
 - Node Exporter at `node-exporter:9100`.
 
-Grafana provisions Prometheus and Loki datasources from `observer/grafana/provisioning/datasources/datasources.yaml`.
+Grafana provisions Prometheus and Loki datasources from `apps/observer/grafana/provisioning/datasources/datasources.yaml`.
 
 Grafana Alloy uses Docker service discovery and the Docker socket to discover container logs, then forwards them to Loki at `http://loki:3100/loki/api/v1/push`.
 

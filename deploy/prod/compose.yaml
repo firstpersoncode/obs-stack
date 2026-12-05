@@ -1,8 +1,8 @@
 # obs-stack production compose override (Phase A hardening)
 # ---------------------------------------------------------
 # Use WITH the base compose.yaml:
-#   docker compose --env-file /secure/path/.env.prod \
-#     -f compose.yaml -f deploy/production/compose.production.yaml up -d
+#   docker compose --env-file /secure/path/obs-stack.env \
+#     -f compose.yaml -f deploy/prod/compose.yaml up -d
 #
 # What this override does (Phase A):
 # - Removes direct host port publishes for internal services (no public/host exposure).
@@ -11,6 +11,9 @@
 # - Mounts TLS certs and htpasswd from operator-provided, non-Git paths.
 # - Binds the only public entrypoint to 80/443 (TLS termination + redirect).
 # - Disables Grafana anonymous/signup defaults explicitly and enforces secure cookies.
+#
+# Preferred entrypoint (routes by ENV via Makefile):
+#   make up ENV=prod ENV_FILE=/secure/path/obs-stack.env
 #
 # What this override does NOT do:
 # - It does not create secrets or certificates.
@@ -143,7 +146,7 @@ services:
       - "80:80"
       - "443:443"
     volumes:
-      - ./deploy/production/nginx/nginx.prod.conf:/etc/nginx/nginx.conf:ro
+      - ./deploy/prod/nginx.conf:/etc/nginx/nginx.conf:ro
       - ./apps/portal:/usr/share/nginx/html/portal:ro
       - ${TLS_CERT_PATH:?TLS_CERT_PATH is required}:/etc/nginx/tls/fullchain.pem:ro
       - ${TLS_KEY_PATH:?TLS_KEY_PATH is required}:/etc/nginx/tls/privkey.pem:ro

@@ -52,7 +52,7 @@ jobs:
           docker pull $(docker compose config 2>/dev/null | grep -A2 "image:" | head -1) 2>/dev/null || true
         # Pull-based images (no Dockerfile) are validated by pulling them
       - name: Pull images
-        run: docker compose pull --ignore-pull-failures || true
+        run: docker compose -f compose.yaml -f deploy/dev/compose.yaml pull --ignore-pull-failures || true
 
   smoke-test:
     name: Smoke test stack
@@ -66,21 +66,21 @@ jobs:
         run: cp .env.example .env
 
       - name: Start stack
-        run: docker compose up -d
+        run: docker compose -f compose.yaml -f deploy/dev/compose.yaml up -d
 
       - name: Wait for health
         run: |
           for i in $(seq 1 60); do
-            if docker compose ps --format '{{.Health}}' | grep -q unhealthy; then
+            if docker compose -f compose.yaml -f deploy/dev/compose.yaml ps --format '{{.Health}}' | grep -q unhealthy; then
               sleep 5; continue
             fi
             # check all services up
-            if [ "$(docker compose ps --services --filter status=running | wc -l)" -ge 10 ]; then
+            if [ "$(docker compose -f compose.yaml -f deploy/dev/compose.yaml ps --services --filter status=running | wc -l)" -ge 10 ]; then
               echo "All services running"; break
             fi
             sleep 5
           done
-          docker compose ps
+          docker compose -f compose.yaml -f deploy/dev/compose.yaml ps
 
       - name: Verify Redash
         run: |
@@ -108,4 +108,4 @@ jobs:
 
       - name: Tear down
         if: always()
-        run: docker compose down -v
+        run: docker compose -f compose.yaml -f deploy/dev/compose.yaml down -v
