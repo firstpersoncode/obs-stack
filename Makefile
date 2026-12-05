@@ -3,7 +3,6 @@ SHELL := /bin/bash
 
 ENV ?= dev
 ENV_FILE ?=
-ARGS ?=
 
 ifeq ($(ENV),dev)
   ENV_FILE_EFFECTIVE := $(if $(strip $(ENV_FILE)),$(ENV_FILE),.env)
@@ -19,7 +18,7 @@ endif
 
 STACK_NAME ?= obs-stack
 
-.PHONY: help up down ps logs config swarm-init swarm-bootstrap swarm-down
+.PHONY: help up down ps logs config init bootstrap
 
 help:
 	@echo "obs-stack entrypoint (Docker Swarm)"
@@ -30,8 +29,8 @@ help:
 	@echo "  make ps [ENV=dev|prod]                    Show stack services"
 	@echo "  make logs [ENV=dev|prod]                  Show service logs"
 	@echo "  make config [ENV=dev|prod] [ENV_FILE=path] Validate stack config"
-	@echo "  make swarm-init                           Initialize Swarm (once)"
-	@echo "  make swarm-bootstrap [ENV_FILE=path]      One-shot Redash DB init"
+	@echo "  make init                                 Initialize Swarm (once)"
+	@echo "  make bootstrap [ENV_FILE=path]             One-shot Redash DB init"
 	@echo ""
 	@echo "Defaults:"
 	@echo "  ENV=dev"
@@ -66,7 +65,7 @@ _check-env:
 up: _check-env
 	@set -a && . $(ENV_FILE_EFFECTIVE) && set +a && \
 	STACK_ROOT=$(CURDIR) docker stack deploy --prune --resolve-image always -c $(STACK_FILE) $(STACK_NAME)
-	@echo "==> Stack deployed. Run: make swarm-bootstrap ENV_FILE=$(ENV_FILE_EFFECTIVE)  (first deploy only)"
+	@echo "==> Stack deployed. Run: make bootstrap ENV_FILE=$(ENV_FILE_EFFECTIVE)  (first deploy only)"
 
 down:
 	docker stack rm $(STACK_NAME)
@@ -84,11 +83,11 @@ config: _check-env
 	@set -a && . $(ENV_FILE_EFFECTIVE) && set +a && \
 	STACK_ROOT=$(CURDIR) docker stack config -c $(STACK_FILE)
 
-swarm-init:
+init:
 	docker swarm init || true
 	@echo "==> Swarm initialized (or already active). For workers: docker swarm join-token worker"
 
-swarm-bootstrap: _check-env
+bootstrap: _check-env
 	@echo "==> Running one-shot Redash DB init on swarm network (idempotent)"
 	@set -a && . $(ENV_FILE_EFFECTIVE) && set +a && \
 	NET=$$(docker network ls --filter name=$(STACK_NAME)_obs -q | head -1) && \
@@ -96,21 +95,8 @@ swarm-bootstrap: _check-env
 	docker run --rm --network $$NET \
 	  -e REDASH_LOG_LEVEL=INFO \
 	  -e REDASH_REDIS_URL=redis://redis:6379/0 \
-	  -e REDASH_DATABASE_URL="postgresql://$${REDASH_DB_USER:-redash}@$${REDASH_DB_PASSWORD:-change_me}@postgres:5432/$${REDASH_DB_NAME:-redash}" \
+	  -e REDASH_DATABASE_URL="postgresql://$${REDASH_DB_USER:-redash}:$${REDASH_DB_PASSWORD:-change_me}@postgres:5432/$${REDASH_DB_NAME:-redash}" \
 	  -e REDASH_SECRET_KEY="$${REDASH_SECRET_KEY:-change_me}" \
 	  -e REDASH_COOKIE_SECRET="$${REDASH_COOKIE_SECRET:-change_me}" \
 	  redash/redash:26.9.0 create_db || true
 	@echo "==> Bootstrap done (errors above are expected if DB already initialized)."
-
-swarm-down:
-	docker stack rm $(STACK_NAME)
-	@echo "==> Stack removal requested. Volumes preserved."
-
-swarm-ps:
-	docker stack services $(STACK_NAME)
-	@echo "---"
-	docker stack ps $(STACK_NAME) --no-trunc
-
-swarm-logs:
-	@echo "Usage: docker service logs -f --tail=100 $(STACK_NAME)_<service>"
-	@docker stack services $(STACK_NAME) --format '{{.Name}}'
