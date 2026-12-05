@@ -1,0 +1,626 @@
+# obs-stack Swarm stack (merged artifact) — GitOps/reference render.
+# Source of truth: infra/stack.${OBS_ENV}.yml + apps/*/${OBS_ENV}/{stack,config}.yml
+# Regenerate:
+#   export STACK_ROOT=$PWD OBS_ENV=dev
+#   set -a && . ./.env.example && set +a
+#   docker stack config -c infra/stack.$OBS_ENV.yml \
+#     $(for f in apps/*/$OBS_ENV/stack.yml apps/*/$OBS_ENV/config.yml; do [ -f "$f" ] && echo -c "$f"; done) \
+#     > infra/gitops/stacks/obs-stack.yml
+# NOTE: placement constraints are defined in the per-app stack sources; this file preserves them.
+version: "3.13"
+services:
+  alloy:
+    command:
+      - run
+      - /etc/alloy/config.alloy
+      - --server.http.listen-addr=0.0.0.0:12345
+      - --storage.path=/var/lib/alloy/data
+    configs:
+      - source: alloy_config
+        target: /etc/alloy/config.alloy
+    deploy:
+      mode: global
+      resources:
+        limits:
+          cpus: "0.50"
+          memory: "268435456"
+      restart_policy:
+        condition: on-failure
+    image: grafana/alloy:v1.5.1
+    networks:
+      obs: null
+    volumes:
+      - type: bind
+        source: /var/run/docker.sock
+        target: /var/run/docker.sock
+        read_only: true
+      - type: volume
+        source: alloy_data
+        target: /var/lib/alloy/data
+  cloudbeaver:
+    deploy:
+      replicas: 1
+      resources:
+        limits:
+          cpus: "1.00"
+          memory: "805306368"
+      restart_policy:
+        condition: on-failure
+    environment:
+      CLOUDBEAVER_ROOT_URI: /cloudbeaver/
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - wget -qO- http://localhost:8978/cloudbeaver/ || exit 1
+      timeout: 5s
+      interval: 15s
+      retries: 10
+    image: dbeaver/cloudbeaver:24.3.0
+    networks:
+      obs: null
+    volumes:
+      - type: bind
+        source: ${STACK_ROOT:-.}/apps/cloud-beaver/cloudbeaver.conf
+        target: /opt/cloudbeaver/conf/cloudbeaver.conf
+        read_only: true
+      - type: bind
+        source: ${STACK_ROOT:-.}/apps/cloud-beaver/initial-data-sources.conf
+        target: /opt/cloudbeaver/conf/initial-data-sources.conf
+        read_only: true
+      - type: volume
+        source: cloudbeaver_data
+        target: /opt/cloudbeaver/workspace
+  grafana:
+    deploy:
+      replicas: 1
+      resources:
+        limits:
+          cpus: "1.00"
+          memory: "536870912"
+      restart_policy:
+        condition: on-failure
+      placement:
+        constraints:
+          - node.role == manager
+    environment:
+      GF_DATABASE_HOST: postgres:5432
+      GF_DATABASE_NAME: grafana
+      GF_DATABASE_PASSWORD: change_me
+      GF_DATABASE_SSL_MODE: disable
+      GF_DATABASE_TYPE: postgres
+      GF_DATABASE_USER: grafana
+      GF_SECURITY_ADMIN_PASSWORD: change_me
+      GF_SECURITY_ADMIN_USER: admin
+      GF_SERVER_ROOT_URL: http://127.0.0.1/grafana/
+      GF_SERVER_SERVE_FROM_SUB_PATH: "true"
+      GF_USERS_ALLOW_SIGN_UP: "false"
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - wget -qO- http://localhost:3000/api/health || exit 1
+      timeout: 5s
+      interval: 15s
+      retries: 10
+    image: grafana/grafana:11.4.0
+    networks:
+      obs: null
+    volumes:
+      - type: bind
+        source: ${STACK_ROOT:-.}/apps/grafana/provisioning
+        target: /etc/grafana/provisioning
+        read_only: true
+      - type: volume
+        source: grafana_data
+        target: /var/lib/grafana
+  loki:
+    command:
+      - -config.file=/etc/loki/loki-config.yaml
+    configs:
+      - source: loki_config
+        target: /etc/loki/loki-config.yaml
+    deploy:
+      replicas: 1
+      resources:
+        limits:
+          cpus: "1.00"
+          memory: "536870912"
+      restart_policy:
+        condition: on-failure
+      placement:
+        constraints:
+          - node.role == manager
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - wget -qO- http://localhost:3100/ready || exit 1
+      timeout: 5s
+      interval: 15s
+      retries: 10
+    image: grafana/loki:3.3.2
+    networks:
+      obs: null
+    volumes:
+      - type: volume
+        source: loki_data
+        target: /loki
+  nginx:
+    configs:
+      - source: nginx_conf
+        target: /etc/nginx/nginx.conf
+    deploy:
+      replicas: 2
+      update_config:
+        parallelism: 1
+        delay: 5s
+        failure_action: rollback
+        order: start-first
+      rollback_config:
+        parallelism: 1
+        order: start-first
+      resources:
+        limits:
+          cpus: "0.50"
+          memory: "268435456"
+      restart_policy:
+        condition: on-failure
+      placement:
+        constraints:
+          - node.role == manager
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - wget -q --spider http://127.0.0.1/health || exit 1
+      timeout: 5s
+      interval: 30s
+      retries: 5
+    image: nginx:1.27-alpine
+    networks:
+      obs: null
+    ports:
+      - mode: host
+        target: 80
+        published: 80
+        protocol: tcp
+    volumes:
+      - type: bind
+        source: ${STACK_ROOT:-.}/apps/portal
+        target: /usr/share/nginx/html/portal
+        read_only: true
+      - type: bind
+        source: ${STACK_ROOT:-.}/apps/grafana/dev/nginx.conf
+        target: /etc/nginx/apps/grafana.conf
+        read_only: true
+      - type: bind
+        source: ${STACK_ROOT:-.}/apps/cloud-beaver/dev/nginx.conf
+        target: /etc/nginx/apps/cloudbeaver.conf
+        read_only: true
+      - type: bind
+        source: ${STACK_ROOT:-.}/apps/redisinsight/dev/nginx.conf
+        target: /etc/nginx/apps/redisinsight.conf
+        read_only: true
+      - type: bind
+        source: ${STACK_ROOT:-.}/apps/redash/dev/nginx.conf
+        target: /etc/nginx/apps/redash.conf
+        read_only: true
+      - type: bind
+        source: ${STACK_ROOT:-.}/apps/portal/dev/nginx.conf
+        target: /etc/nginx/apps/portal.conf
+        read_only: true
+  node-exporter:
+    command:
+      - --path.rootfs=/host
+      - --collector.textfile.directory=/var/lib/node_exporter/textfile_collector
+    deploy:
+      mode: global
+      resources:
+        limits:
+          cpus: "0.25"
+          memory: "134217728"
+      restart_policy:
+        condition: on-failure
+    image: prom/node-exporter:v1.8.2
+    networks:
+      obs: null
+    volumes:
+      - type: bind
+        source: /
+        target: /host
+        read_only: true
+        bind:
+          propagation: rslave
+      - type: bind
+        source: ${STACK_ROOT:-.}/data/walg-backup
+        target: /var/lib/node_exporter/textfile_collector
+        read_only: true
+  postgres:
+    command:
+      - postgres
+      - -c
+      - wal_level=replica
+      - -c
+      - archive_mode=on
+      - -c
+      - archive_command=wal-g wal-push %p
+      - -c
+      - archive_timeout=60
+      - -c
+      - restore_command=wal-g wal-fetch %f %p
+    deploy:
+      replicas: 1
+      update_config:
+        parallelism: 1
+        delay: 10s
+        failure_action: rollback
+        order: stop-first
+      rollback_config:
+        parallelism: 1
+        order: stop-first
+      resources:
+        limits:
+          cpus: "1.00"
+          memory: "1073741824"
+      restart_policy:
+        condition: on-failure
+        delay: 5s
+        max_attempts: 10
+      placement:
+        constraints:
+          - node.role == manager
+    environment:
+      APP_DB_PASSWORD: change_me
+      AWS_ACCESS_KEY_ID: ""
+      AWS_ENDPOINT: ""
+      AWS_REGION: ""
+      AWS_S3_FORCE_PATH_STYLE: ""
+      AWS_SECRET_ACCESS_KEY: ""
+      GRAFANA_DB_PASSWORD: change_me
+      POSTGRES_DB: redash
+      POSTGRES_PASSWORD: change_me
+      POSTGRES_USER: redash
+      WALG_COMPRESSION_METHOD: lz4
+      WALG_FILE_PREFIX: /var/lib/postgresql/backups
+      WALG_S3_PREFIX: ""
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - pg_isready -U redash -d redash
+      timeout: 5s
+      interval: 10s
+      retries: 10
+    image: ghcr.io/0xfl4g/postgres-wal-g:16-v3.0.9
+    networks:
+      obs: null
+    volumes:
+      - type: bind
+        source: ${STACK_ROOT:-.}/apps/postgres/init-appdb.sh
+        target: /docker-entrypoint-initdb.d/init-appdb.sh
+        read_only: true
+      - type: volume
+        source: walg_backups
+        target: /var/lib/postgresql/backups
+      - type: volume
+        source: postgres_data
+        target: /var/lib/postgresql/data
+  prometheus:
+    command:
+      - --config.file=/etc/prometheus/prometheus.yml
+      - --storage.tsdb.path=/prometheus
+      - --storage.tsdb.retention.time=7d
+      - --web.listen-address=0.0.0.0:9090
+      - --web.route-prefix=/prometheus
+      - --web.external-url=http://127.0.0.1/prometheus/
+    configs:
+      - source: prometheus_yml
+        target: /etc/prometheus/prometheus.yml
+    deploy:
+      replicas: 1
+      resources:
+        limits:
+          cpus: "1.00"
+          memory: "1073741824"
+      restart_policy:
+        condition: on-failure
+      placement:
+        constraints:
+          - node.role == manager
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - wget -qO- http://localhost:9090/prometheus/-/healthy || exit 1
+      timeout: 5s
+      interval: 15s
+      retries: 5
+    image: prom/prometheus:v2.55.1
+    networks:
+      obs: null
+    volumes:
+      - type: volume
+        source: prometheus_data
+        target: /prometheus
+      - type: bind
+        source: ${STACK_ROOT:-.}/apps/prometheus/rules
+        target: /etc/prometheus/rules
+        read_only: true
+  redash-init:
+    command:
+      - create_db
+    deploy:
+      mode: replicated
+      replicas: 0
+      resources:
+        limits:
+          cpus: "0.50"
+          memory: "536870912"
+      restart_policy:
+        condition: none
+    environment:
+      PYTHONUNBUFFERED: "1"
+      REDASH_COOKIE_SECRET: change_me
+      REDASH_DATABASE_URL: postgresql://redash:change_me@postgres:5432/redash
+      REDASH_HOST: http://localhost:5000
+      REDASH_LOG_LEVEL: INFO
+      REDASH_PROXIES_COUNT: "1"
+      REDASH_REDIS_URL: redis://redis:6379/0
+      REDASH_SECRET_KEY: change_me
+    image: redash/redash:26.9.0
+    networks:
+      obs: null
+  redash-scheduler:
+    command:
+      - scheduler
+    deploy:
+      replicas: 1
+      resources:
+        limits:
+          cpus: "0.50"
+          memory: "536870912"
+      restart_policy:
+        condition: on-failure
+        delay: 5s
+    environment:
+      PYTHONUNBUFFERED: "1"
+      REDASH_COOKIE_SECRET: change_me
+      REDASH_DATABASE_URL: postgresql://redash:change_me@postgres:5432/redash
+      REDASH_HOST: http://localhost:5000
+      REDASH_LOG_LEVEL: INFO
+      REDASH_PROXIES_COUNT: "1"
+      REDASH_REDIS_URL: redis://redis:6379/0
+      REDASH_SECRET_KEY: change_me
+    image: redash/redash:26.9.0
+    networks:
+      obs: null
+  redash-server:
+    command:
+      - server
+    deploy:
+      replicas: 2
+      update_config:
+        parallelism: 1
+        delay: 10s
+        failure_action: rollback
+        monitor: 30s
+        order: start-first
+      rollback_config:
+        parallelism: 1
+        order: start-first
+      resources:
+        limits:
+          cpus: "1.00"
+          memory: "1073741824"
+      restart_policy:
+        condition: on-failure
+        delay: 5s
+    environment:
+      PYTHONUNBUFFERED: "1"
+      REDASH_COOKIE_SECRET: change_me
+      REDASH_DATABASE_URL: postgresql://redash:change_me@postgres:5432/redash
+      REDASH_HOST: http://127.0.0.1/redash
+      REDASH_LOG_LEVEL: INFO
+      REDASH_PROXIES_COUNT: "1"
+      REDASH_RATELIMIT_ENABLED: "false"
+      REDASH_REDIS_URL: redis://redis:6379/0
+      REDASH_SECRET_KEY: change_me
+      SCRIPT_NAME: /redash
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - wget -qO- http://localhost:5000/redash/ping || exit 1
+      timeout: 5s
+      interval: 15s
+      retries: 10
+    image: redash/redash:26.9.0
+    networks:
+      obs: null
+  redash-worker:
+    command:
+      - worker
+    deploy:
+      replicas: 2
+      update_config:
+        parallelism: 1
+        delay: 10s
+        failure_action: rollback
+        order: start-first
+      rollback_config:
+        parallelism: 1
+        order: start-first
+      resources:
+        limits:
+          cpus: "1.00"
+          memory: "1073741824"
+      restart_policy:
+        condition: on-failure
+        delay: 5s
+    environment:
+      PYTHONUNBUFFERED: "1"
+      QUEUES: queries,scheduled_queries,celery
+      REDASH_COOKIE_SECRET: change_me
+      REDASH_DATABASE_URL: postgresql://redash:change_me@postgres:5432/redash
+      REDASH_HOST: http://localhost:5000
+      REDASH_LOG_LEVEL: INFO
+      REDASH_PROXIES_COUNT: "1"
+      REDASH_REDIS_URL: redis://redis:6379/0
+      REDASH_SECRET_KEY: change_me
+      WORKERS_COUNT: "2"
+    image: redash/redash:26.9.0
+    networks:
+      obs: null
+  redis:
+    command:
+      - redis-server
+      - /usr/local/etc/redis/redis.conf
+    deploy:
+      replicas: 1
+      resources:
+        limits:
+          cpus: "0.50"
+          memory: "268435456"
+      restart_policy:
+        condition: on-failure
+        delay: 5s
+      placement:
+        constraints:
+          - node.role == manager
+    healthcheck:
+      test:
+        - CMD
+        - redis-cli
+        - ping
+      timeout: 5s
+      interval: 10s
+      retries: 5
+    image: redis:7-alpine
+    networks:
+      obs: null
+    volumes:
+      - type: volume
+        source: redis_data
+        target: /data
+      - type: bind
+        source: ${STACK_ROOT:-.}/apps/redis/redis.conf
+        target: /usr/local/etc/redis/redis.conf
+        read_only: true
+  redisinsight:
+    deploy:
+      replicas: 1
+      resources:
+        limits:
+          cpus: "0.50"
+          memory: "536870912"
+      restart_policy:
+        condition: on-failure
+    environment:
+      RI_ACCEPT_TERMS_AND_CONDITIONS: "true"
+      RI_PROXY_PATH: /redisinsight
+      RI_REDIS_HOST: redis
+      RI_REDIS_PORT: "6379"
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - wget -qO- http://127.0.0.1:5540/redisinsight/api/health/ || exit 1
+      timeout: 5s
+      interval: 15s
+      retries: 10
+    image: redis/redisinsight:3.8.0
+    networks:
+      obs: null
+    volumes:
+      - type: volume
+        source: redisinsight_data
+        target: /data
+  wal-g-backup:
+    deploy:
+      replicas: 1
+      resources:
+        limits:
+          cpus: "0.50"
+          memory: "268435456"
+      restart_policy:
+        condition: on-failure
+      placement:
+        constraints:
+          - node.role == manager
+    entrypoint:
+      - /bin/bash
+      - /opt/walg/backup-loop.sh
+    environment:
+      AWS_ACCESS_KEY_ID: ""
+      AWS_ENDPOINT: ""
+      AWS_REGION: ""
+      AWS_S3_FORCE_PATH_STYLE: ""
+      AWS_SECRET_ACCESS_KEY: ""
+      PGDATA: /var/lib/postgresql/data
+      PGDATABASE: postgres
+      PGHOST: postgres
+      PGPASSWORD: change_me
+      PGPORT: "5432"
+      PGUSER: redash
+      WALG_BASEBACKUP_INTERVAL_SECONDS: "86400"
+      WALG_COMPRESSION_METHOD: lz4
+      WALG_FILE_PREFIX: /var/lib/postgresql/backups
+      WALG_RETAIN_BACKUPS: "7"
+      WALG_S3_PREFIX: ""
+    image: ghcr.io/0xfl4g/postgres-wal-g:16-v3.0.9
+    networks:
+      obs: null
+    user: postgres
+    volumes:
+      - type: bind
+        source: ${STACK_ROOT:-.}/apps/walg/backup-loop.sh
+        target: /opt/walg/backup-loop.sh
+        read_only: true
+      - type: volume
+        source: walg_backups
+        target: /var/lib/postgresql/backups
+      - type: volume
+        source: postgres_data
+        target: /var/lib/postgresql/data
+        read_only: true
+  wal-g-init-perms:
+    deploy:
+      mode: replicated
+      replicas: 1
+      resources:
+        limits:
+          cpus: "0.25"
+          memory: "134217728"
+      restart_policy:
+        condition: none
+      placement:
+        constraints:
+          - node.role == manager
+    entrypoint:
+      - /bin/sh
+      - -c
+      - mkdir -p /var/lib/postgresql/backups && chown postgres:postgres /var/lib/postgresql/backups && chmod 0750 /var/lib/postgresql/backups
+    image: ghcr.io/0xfl4g/postgres-wal-g:16-v3.0.9
+    networks:
+      obs: null
+    user: root
+    volumes:
+      - type: volume
+        source: walg_backups
+        target: /var/lib/postgresql/backups
+networks:
+  obs:
+    driver: overlay
+    attachable: true
+volumes:
+  alloy_data: {}
+  cloudbeaver_data: {}
+  grafana_data: {}
+  loki_data: {}
+  postgres_data: {}
+  prometheus_data: {}
+  redis_data: {}
+  redisinsight_data: {}
+  walg_backups: {}
+configs:
+  alloy_config:
+    file: ${STACK_ROOT:-.}/config.alloy
+  loki_config:
+    file: ${STACK_ROOT:-.}/loki-config.yaml
+  nginx_conf:
+    file: ${STACK_ROOT:-.}/apps/nginx/${OBS_ENV:-dev}/nginx.conf
+  prometheus_yml:
+    file: ${STACK_ROOT:-.}/prometheus.swarm.yml

@@ -63,7 +63,7 @@ runcmd:
   - [ bash, -lc, "ufw --force enable" ]
   # Wait for manager reachability + join token availability, then join (retry ~10 min)
   - [ bash, -lc, "set -euo pipefail; for i in $(seq 1 60); do if docker info 2>/dev/null | grep -q 'Swarm: active'; then exit 0; fi; if /usr/local/bin/obs-secret-get '${secret_path}/swarm/worker-join-token' >/tmp/obs-join.token 2>/dev/null && [ -s /tmp/obs-join.token ]; then break; fi; sleep 10; done; test -s /tmp/obs-join.token" ]
-  - [ bash, -lc, "set -euo pipefail; if docker info 2>/dev/null | grep -q 'Swarm: active'; then exit 0; fi; TOKEN=$(cat /tmp/obs-join.token); docker swarm join --token \"$TOKEN\" ${manager_ip}:2377; rm -f /tmp/obs-join.token" ]
+  - [ bash, -lc, "set -euo pipefail; if docker info 2>/dev/null | grep -q 'Swarm: active'; then exit 0; fi; TOKEN=$(cat /tmp/obs-join.token); docker swarm join --token "$TOKEN" "${manager_ip}:2377"; rm -f /tmp/obs-join.token" ]
   - [ bash, -lc, "mkdir -p /etc/obs-stack && echo '${hostname}' > /etc/obs-stack/node-role-worker" ]
   - [ bash, -lc, "echo \"obs-stack worker ready $(date -u +%FT%TZ)\" > /var/log/obs-stack-provision.log" ]
 
