@@ -1,0 +1,31 @@
+{
+  "schema_version": 1,
+  "generated_at": "2026-12-03T00:00:00Z",
+  "status_semantics": "gateway-reachability-only",
+  "services": [
+    {
+      "id": "grafana",
+      "name": "Grafana",
+      "purpose": "Dashboards, metrics visualization, and log exploration for the local observability stack.",
+      "path": "/grafana/"
+    },
+    {
+      "id": "redash",
+      "name": "Redash",
+      "purpose": "Business analytics and SQL querying over connected data sources.",
+      "path": "/redash/"
+    },
+    {
+      "id": "prometheus",
+      "name": "Prometheus",
+      "purpose": "Metrics collection, storage, and direct PromQL query interface.",
+      "path": "/prometheus/"
+    },
+    {
+      "id": "cloudbeaver",
+      "name": "CloudBeaver",
+      "purpose": "Browser-based database administration UI for the local application database.",
+      "path": "/cloudbeaver/"
+    }
+  ]
+}

@@ -19,7 +19,7 @@ The checked in stack targets macOS with OrbStack Docker. Services are intended t
 
 This repository contains infrastructure configuration, service configuration, and provisioning scripts. It is not the source code for the Hermes agent, Redash, Grafana, DBHub, or the application whose data may be inspected.
 
-Do not expand this repository into a general production deployment or expose services publicly unless that is an explicitly approved project requirement documented in Notion.
+Production deployment and public exposure are supported directions for this project when explicitly approved and documented in Notion. They are not permitted as an incidental change: a production deployment requires a completed production hardening checklist (see section 8) before any service is exposed beyond loopback. Do not expose services publicly, or treat this stack as production-ready, without that checklist and the corresponding approval.
 
 ## 2. Verified Repository Structure
 
@@ -295,7 +295,7 @@ Do not run destructive verification against persistent databases, Redis, or volu
 
 ## 8. Security and Exposure Boundaries
 
-This is a local development stack, not a hardened public deployment.
+Default posture is local development on loopback. Production deployment is an approved direction for this project; before production use, complete the production hardening checklist below. Until that checklist is complete, treat the stack as development-grade and do not expose it publicly.
 
 - Host published ports must remain bound to loopback unless an approved design explicitly changes this.
 - Never expose PostgreSQL, Redis, Grafana, Redash, Prometheus, Loki, Alloy, or CloudBeaver to an untrusted network as an incidental configuration change.
@@ -307,6 +307,24 @@ This is a local development stack, not a hardened public deployment.
 - Do not use production credentials or production data for local testing unless explicitly approved and protected by the relevant data handling requirements.
 
 If a requested change would broaden network exposure, database write access, host access, or collection of sensitive data, stop and explain the security impact before implementing it.
+
+### Production hardening checklist (required before production use)
+
+A production deployment is not complete until all of the following are verified and documented in Notion:
+
+- Network exposure reviewed and approved: host bindings, reverse proxy, TLS termination, firewall rules.
+- Authentication enabled and hardened for every service (Grafana, Redash, CloudBeaver, Prometheus, Nginx); no anonymous or default-credential access.
+- All dev/placeholder secrets rotated; secrets stored in an approved secret mechanism, never in Git, Notion, logs, or images.
+- Database roles remain read-only for agents; production database accounts are separate from dev accounts.
+- TLS for all external and inter-service traffic where applicable; cloud database connections use TLS.
+- Backup and restore procedures for stateful volumes (Postgres, Grafana, Prometheus, Loki, Redash metadata) tested.
+- Retention, disk usage, and resource limits reviewed and set for production load.
+- Monitoring of the monitoring stack: health checks, alerting, and log retention validated.
+- Upgrade and rollback procedure documented and tested.
+- Security review of Docker socket access, host PID namespace, and host filesystem mounts.
+- Observability endpoints (Prometheus, Loki, Alloy) not exposed publicly without authentication.
+
+Track this checklist as a Notion page and Kanban tasks; do not mark production-ready until it is complete.
 
 ## 9. Testing and Documentation
 
