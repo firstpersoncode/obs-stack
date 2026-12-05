@@ -144,7 +144,7 @@ jobs:
           ready=0
           for i in $(seq 1 60); do
             if ! docker stack services obs-stack --format '{{.Name}} {{.Replicas}}' \
-                | grep -vE 'redash-init|wal-g-init-perms' | grep -q '0/'; then
+                | grep -vE 'redash-init|wal-g-init-perms|node-exporter' | grep -q '0/'; then
               ready=1; break
             fi
             sleep 5
