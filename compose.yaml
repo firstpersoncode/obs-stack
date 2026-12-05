@@ -16,24 +16,64 @@ networks:
     driver: bridge
 
 volumes:
-  redash_postgres_data:
+  postgres_data:
   grafana_data:
   prometheus_data:
   loki_data:
   alloy_data:
   redis_data:
   cloudbeaver_data:
+  redisinsight_data:
+  walg_backups:
 
 services:
   # ---------- Redash metadata DB ----------
-  redash-postgres:
-    image: postgres:16-alpine
-    container_name: redash-postgres
-    restart: unless-stopped
+  # ---------- WAL-G backup volume permissions (one-shot) ----------
+  wal-g-init-perms:
+    image: ghcr.io/0xfl4g/postgres-wal-g:16-v3.0.9
+    container_name: wal-g-init-perms
+    restart: "no"
+    user: root
+    entrypoint: ["/bin/sh", "-c", "mkdir -p /var/lib/postgresql/backups && chown postgres:postgres /var/lib/postgresql/backups && chmod 0750 /var/lib/postgresql/backups"]
     volumes:
-      - redash_postgres_data:/var/lib/postgresql/data
-      - ./database/postgres/init-appdb.sh:/docker-entrypoint-initdb.d/init-appdb.sh:ro
+      - walg_backups:/var/lib/postgresql/backups
     networks: [obs]
+
+  postgres:
+    image: ghcr.io/0xfl4g/postgres-wal-g:16-v3.0.9
+    container_name: postgres
+    restart: unless-stopped
+    command:
+      - postgres
+      - -c
+      - wal_level=replica
+      - -c
+      - archive_mode=on
+      - -c
+      - archive_command=wal-g wal-push %p
+      - -c
+      - archive_timeout=60
+      - -c
+      - restore_command=wal-g wal-fetch %f %p
+    environment:
+      # WAL-G (used by archive_command inside Postgres). Default: local file target.
+      # Opt-in S3/R2: set WALG_S3_PREFIX + credentials via env/secret manager (no code change).
+      WALG_FILE_PREFIX: ${WALG_FILE_PREFIX:-/var/lib/postgresql/backups}
+      WALG_COMPRESSION_METHOD: ${WALG_COMPRESSION_METHOD:-lz4}
+      WALG_S3_PREFIX: ${WALG_S3_PREFIX:-}
+      AWS_ACCESS_KEY_ID: ${AWS_ACCESS_KEY_ID:-}
+      AWS_SECRET_ACCESS_KEY: ${AWS_SECRET_ACCESS_KEY:-}
+      AWS_ENDPOINT: ${AWS_ENDPOINT:-}
+      AWS_REGION: ${AWS_REGION:-}
+      AWS_S3_FORCE_PATH_STYLE: ${AWS_S3_FORCE_PATH_STYLE:-}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ./database/postgres/init-appdb.sh:/docker-entrypoint-initdb.d/init-appdb.sh:ro
+      - walg_backups:/var/lib/postgresql/backups
+    networks: [obs]
+    depends_on:
+      wal-g-init-perms:
+        condition: service_completed_successfully
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U redash -d redash"]
       interval: 10s
@@ -72,6 +112,23 @@ services:
       timeout: 5s
       retries: 10
 
+  # ---------- RedisInsight (Redis UI) ----------
+  redisinsight:
+    image: redis/redisinsight:3.8.0
+    container_name: redisinsight
+    restart: unless-stopped
+    volumes:
+      - redisinsight_data:/data
+    networks: [obs]
+    depends_on:
+      redis:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:5540/redisinsight/api/health/ || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 10
+
   # ---------- Redash DB init (one-shot) ----------
   redash-init:
     image: redash/redash:26.9.0
@@ -79,7 +136,7 @@ services:
     restart: "no"
     command: create_db
     depends_on:
-      redash-postgres:
+      postgres:
         condition: service_healthy
       redis:
         condition: service_healthy
@@ -94,7 +151,7 @@ services:
     depends_on:
       redash-init:
         condition: service_completed_successfully
-      redash-postgres:
+      postgres:
         condition: service_healthy
       redis:
         condition: service_healthy
@@ -109,7 +166,7 @@ services:
     depends_on:
       redash-init:
         condition: service_completed_successfully
-      redash-postgres:
+      postgres:
         condition: service_healthy
       redis:
         condition: service_healthy
@@ -122,7 +179,7 @@ services:
     restart: unless-stopped
     command: scheduler
     depends_on:
-      redash-postgres:
+      postgres:
         condition: service_healthy
       redis:
         condition: service_healthy
@@ -150,6 +207,7 @@ services:
     restart: unless-stopped
     volumes:
       - ./apps/observer/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - ./apps/observer/prometheus/rules:/etc/prometheus/rules:ro
       - prometheus_data:/prometheus
     networks: [obs]
     healthcheck:
@@ -166,8 +224,13 @@ services:
     pid: host
     command:
       - "--path.rootfs=/host"
+      - "--collector.textfile.directory=/var/lib/node_exporter/textfile_collector"
     volumes:
       - /:/host:ro,rslave
+      # WAL-G backup metrics (.prom files) written by apps/observer/walg-exporter.
+      # Default/local target: host dir mounted here. For software-house S3/R2 opt-in
+      # the same directory is used (exporter target label/config changes only).
+      - ${WALG_TEXTFILE_DIR:-./data/walg-backup}:/var/lib/node_exporter/textfile_collector:ro
     networks: [obs]
 
   # ---------- Loki ----------
@@ -203,6 +266,48 @@ services:
     networks: [obs]
     depends_on:
       - loki
+
+  # ---------- WAL-G backup sidecar (obs-stack DBs) ----------
+  # Default target: local file volume (WALG_FILE_PREFIX). Opt-in: set WALG_S3_PREFIX
+  # (+ credentials) to a software-house-controlled S3/R2 bucket. No client app storage.
+  # Runs scheduled base backups; WAL archiving is handled by Postgres archive_command.
+  wal-g-backup:
+    image: ghcr.io/0xfl4g/postgres-wal-g:16-v3.0.9
+    container_name: wal-g-backup
+    restart: unless-stopped
+    user: postgres
+    entrypoint: ["/bin/bash", "/opt/walg/backup-loop.sh"]
+    environment:
+      PGHOST: postgres
+      PGPORT: "5432"
+      PGUSER: redash
+      PGDATABASE: postgres
+      PGDATA: /var/lib/postgresql/data
+      WALG_FILE_PREFIX: ${WALG_FILE_PREFIX:-/var/lib/postgresql/backups}
+      WALG_COMPRESSION_METHOD: ${WALG_COMPRESSION_METHOD:-lz4}
+      WALG_S3_PREFIX: ${WALG_S3_PREFIX:-}
+      AWS_ACCESS_KEY_ID: ${AWS_ACCESS_KEY_ID:-}
+      AWS_SECRET_ACCESS_KEY: ${AWS_SECRET_ACCESS_KEY:-}
+      AWS_ENDPOINT: ${AWS_ENDPOINT:-}
+      AWS_REGION: ${AWS_REGION:-}
+      AWS_S3_FORCE_PATH_STYLE: ${AWS_S3_FORCE_PATH_STYLE:-}
+      WALG_RETAIN_BACKUPS: ${WALG_RETAIN_BACKUPS:-7}
+      WALG_BASEBACKUP_INTERVAL_SECONDS: ${WALG_BASEBACKUP_INTERVAL_SECONDS:-86400}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data:ro
+      - walg_backups:/var/lib/postgresql/backups
+      - ./apps/walg/backup-loop.sh:/opt/walg/backup-loop.sh:ro
+    networks: [obs]
+    depends_on:
+      postgres:
+        condition: service_healthy
+      wal-g-init-perms:
+        condition: service_completed_successfully
+    healthcheck:
+      test: ["CMD-SHELL", "test -f /tmp/walg-backup-loop.ok"]
+      interval: 30s
+      timeout: 5s
+      retries: 5
 
   # ---------- Nginx application gateway ----------
   nginx:

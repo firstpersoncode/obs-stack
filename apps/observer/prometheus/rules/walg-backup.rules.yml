@@ -1,0 +1,97 @@
+groups:
+  - name: walg-backup
+    interval: 1m
+    rules:
+      # Stale backup: last successful backup older than 25 hours.
+      # Uses max_over_time to avoid false positives during brief scrape gaps.
+      - alert: WalgBackupStale
+        expr: |
+          (time() - max by (target) (max_over_time(obs_backup_last_success_timestamp[30m]))) > 90000
+          and max by (target) (max_over_time(obs_backup_success[30m])) == 1
+        for: 10m
+        labels:
+          severity: critical
+          service: backup
+        annotations:
+          summary: "WAL-G backup is stale ({{ $labels.target }})"
+          description: >-
+            Last successful WAL-G backup for target "{{ $labels.target }}" is
+            {{ $value | humanizeDuration }} old (threshold: 25h). Check the
+            WAL-G backup schedule/logs and verify `wal-g backup-list` for the
+            configured obs-stack backup target (default local; software-house S3/R2 opt-in).
+          runbook: "docs/backup-monitoring.md#wal-g-backup-stale"
+
+      # No backup metrics seen for the configured target.
+      - alert: WalgBackupMissing
+        expr: |
+          absent(obs_backup_last_success_timestamp) == 1
+        for: 30m
+        labels:
+          severity: warning
+          service: backup
+        annotations:
+          summary: "WAL-G backup metrics missing"
+          description: >-
+            No obs_backup_last_success_timestamp metric is being scraped.
+            Verify the walg_backup_metrics exporter, its timer/cron, the .prom
+            output file, and node_exporter textfile collector for the configured
+            obs-stack backup target.
+          runbook: "docs/backup-monitoring.md#wal-g-backup-missing"
+
+      # Last backup run failed (wrapper could not collect backup-list successfully).
+      - alert: WalgBackupLastRunFailed
+        expr: |
+          max by (target) (max_over_time(obs_backup_success[15m])) == 0
+          and max by (target) (max_over_time(obs_backup_last_run_timestamp[15m])) > 0
+        for: 10m
+        labels:
+          severity: critical
+          service: backup
+        annotations:
+          summary: "WAL-G backup status collection failed ({{ $labels.target }})"
+          description: >-
+            The WAL-G metrics exporter for target "{{ $labels.target }}" reports
+            obs_backup_success=0. WAL-G backup-list could not be collected.
+            Check WAL-G config/access, backup target permissions, and exporter logs.
+          runbook: "docs/backup-monitoring.md#wal-g-backup-last-run-failed"
+
+      # WAL verification failed.
+      - alert: WalgBackupWalVerifyFailed
+        expr: |
+          max by (target) (max_over_time(obs_backup_wal_verify[15m])) == 0
+          and max by (target) (max_over_time(obs_backup_last_run_timestamp[15m])) > 0
+        for: 10m
+        labels:
+          severity: critical
+          service: backup
+        annotations:
+          summary: "WAL-G WAL verification failed ({{ $labels.target }})"
+          description: >-
+            WAL-G wal-verify reported failure (obs_backup_wal_verify=0) for target
+            "{{ $labels.target }}". This may indicate missing/corrupt WAL segments
+            in the configured obs-stack backup target. Inspect
+            `wal-g wal-verify integrity timeline`.
+          runbook: "docs/backup-monitoring.md#wal-g-wal-verify-failed"
+
+      # Backup count dropped unexpectedly compared to the previous day.
+      # Guards against initial zero/first-sample noise.
+      - alert: WalgBackupCountDropped
+        expr: |
+          (
+            max by (target) (max_over_time(obs_backup_count[30m]))
+            <
+            max by (target) (max_over_time(obs_backup_count[26h] offset 30m))
+          )
+          and max by (target) (max_over_time(obs_backup_count[26h] offset 30m)) > 0
+        for: 15m
+        labels:
+          severity: warning
+          service: backup
+        annotations:
+          summary: "WAL-G backup count dropped unexpectedly ({{ $labels.target }})"
+          description: >-
+            Backup count for target "{{ $labels.target }}" dropped compared to the
+            previous day window. Confirm retention/prune behavior is expected; if
+            not, check for deleted/corrupted backups in the configured obs-stack
+            backup target.
+          runbook: "docs/backup-monitoring.md#wal-g-backup-count-dropped"

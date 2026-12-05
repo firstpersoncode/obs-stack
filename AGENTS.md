@@ -54,7 +54,7 @@ Images are version pinned in `compose.yaml`. Do not replace pinned versions with
 
 Persistent state is stored in named Docker volumes:
 
-- `redash_postgres_data`
+- `postgres_data`
 - `grafana_data`
 - `prometheus_data`
 - `loki_data`
@@ -68,7 +68,7 @@ Do not delete, recreate, or migrate persistent volumes as a troubleshooting shor
 
 | Compose service | Purpose | Host binding |
 | --- | --- | --- |
-| `redash-postgres` | Shared PostgreSQL instance containing the Redash metadata database and local `appdb` | `127.0.0.1:5433` |
+| `postgres` | Shared PostgreSQL instance containing the Redash metadata database and local `appdb` | `127.0.0.1:5433` |
 | `redis` | Redash cache and queue backend, also available for local application caching and queues | `127.0.0.1:6380` |
 | `cloudbeaver` | Browser based database UI | No direct host port, accessed through Nginx |
 | `redash-init` | One shot Redash database initialization | Internal only |
@@ -103,7 +103,7 @@ When troubleshooting a path or redirect issue, inspect both the upstream applica
 
 ### 3.4 PostgreSQL and database access
 
-There is one PostgreSQL container, `redash-postgres`, with two logical databases:
+There is one PostgreSQL container, `postgres`, with two logical databases:
 
 - `redash`, used for Redash metadata.
 - `appdb`, the local application database initialized by `database/postgres/init-appdb.sh`.
@@ -318,7 +318,7 @@ A production deployment is not complete until all of the following are verified 
 - All dev/placeholder secrets rotated; secrets stored in an approved secret mechanism, never in Git, Notion, logs, or images.
 - Database roles remain read-only for agents; production database accounts are separate from dev accounts.
 - TLS for all external and inter-service traffic where applicable; cloud database connections use TLS.
-- Backup and restore procedures for stateful volumes (Postgres, Grafana, Prometheus, Loki, Redash metadata) tested.
+- Backup and restore procedures for stateful volumes (Postgres, Grafana, Prometheus, Loki, Redash metadata) tested. WAL-G is the backup tool for the local Postgres instance (Redash metadata + Grafana metadata): default target is a local volume (`WALG_FILE_PREFIX`); optional opt-in target is a software-house-controlled S3/R2 bucket (`WALG_S3_PREFIX` + credentials from secret manager). External/managed databases are the provider's backup responsibility, not obs-stack's.
 - Retention, disk usage, and resource limits reviewed and set for production load.
 - Monitoring of the monitoring stack: health checks, alerting, and log retention validated.
 - Upgrade and rollback procedure documented and tested.

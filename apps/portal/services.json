@@ -26,6 +26,12 @@
       "name": "CloudBeaver",
       "purpose": "Browser-based database administration UI for the local application database.",
       "path": "/cloudbeaver/"
+    },
+    {
+      "id": "redisinsight",
+      "name": "RedisInsight",
+      "purpose": "Browser-based Redis UI for inspecting keys, memory, and query activity on the local Redis instance.",
+      "path": "/redisinsight/"
     }
   ]
 }
