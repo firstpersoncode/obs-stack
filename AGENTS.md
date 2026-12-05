@@ -375,3 +375,70 @@ When documentation conflicts with implementation:
 4. Raise unresolved security, data loss, network exposure, or architecture decisions before proceeding.
 
 Never claim that a service, endpoint, dashboard, datasource, MCP connection, authentication flow, or test exists or works unless it has been verified.
+
+## 12. Workflow Enforcement (Mandatory)
+
+These rules are non-negotiable. Violation of any rule is a task failure.
+
+### 12.1 No untracked work
+
+- Every code change MUST be committed to a feature branch and pushed to the remote before the task is marked done.
+- Every feature branch MUST have an open pull request before the task is marked done.
+- No task may be marked `done` while uncommitted changes exist in the working tree.
+- No task may be marked `done` while untracked files exist from that task's work.
+- The engineer agent MUST verify `git status --short` is clean (or only contains unrelated changes) before reporting completion.
+
+### 12.2 No stranded processes or containers
+
+- Every container spawned for testing MUST be stopped and removed immediately after test results are captured.
+- Every volume created for testing MUST be removed after test completion.
+- Every network created for testing MUST be removed after test completion.
+- No background process may be left running between sessions.
+- Before reporting completion, the engineer MUST run `docker ps -a` and confirm no test containers remain.
+- If test containers cannot be cleaned up, the task MUST be marked blocked with the specific cleanup failure documented.
+
+### 12.3 QA review before done
+
+- No task may be marked `done` without QA review (`agent-qa` must verify against acceptance criteria).
+- The engineer agent MUST request review via `kanban_request_review` before marking done.
+- QA must independently verify:
+  - Compose config validates (`docker compose config`)
+  - All affected services start and are healthy
+  - CI checks pass on the pull request
+  - No secrets or credentials are exposed
+  - Test containers and volumes are cleaned up
+- If QA is not available, the task remains in `review` status, not `done`.
+
+### 12.4 Test evidence required
+
+- No task may be marked `done` without test evidence attached or referenced.
+- Test evidence must include:
+  - Commands run and their output
+  - CI check results (pass/fail)
+  - Container status after cleanup (`docker ps -a` showing no test containers)
+  - Git status showing clean working tree
+- "It works" without evidence is not acceptable. Evidence must be reproducible.
+
+### 12.5 Commit and PR before done
+
+- The engineer agent MUST create a feature branch for all work.
+- The engineer agent MUST commit all changes with a descriptive message.
+- The engineer agent MUST push the branch to the remote.
+- The engineer agent MUST create a pull request.
+- The engineer agent MUST verify CI passes on the PR.
+- Only after all of the above is the task eligible for QA review and eventual completion.
+
+### 12.6 Definition of done
+
+A task is `done` ONLY when ALL of the following are true:
+
+1. Code is committed to a feature branch.
+2. Feature branch is pushed to remote.
+3. Pull request is open and CI passes.
+4. QA has reviewed and approved.
+5. Test evidence is documented.
+6. No test containers, volumes, or networks remain.
+7. Working tree is clean (no untracked files from this task).
+8. Kanban task status reflects actual completion with evidence.
+
+If any condition is not met, the task is NOT done. It is `review`, `blocked`, or `in_progress`.
