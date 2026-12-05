@@ -36,8 +36,8 @@ configuration changes.
 2. `smoke-test` (runs after validation)
    - Boots the dev stack (`docker stack deploy -c infra/stack.dev.yml ... obs-stack`).
    - Waits for services to become running.
-   - Probes key endpoints (Redash, Grafana, Prometheus, Loki, nginx gateway).
-   - Tears down with `down -v` (ephemeral CI runner only).
+   - Probes the nginx gateway for Redash, Grafana, and Prometheus; Loki is covered by the readiness wait.
+   - Tears down the stack and leaves the ephemeral CI swarm (`docker stack rm` + `swarm leave --force`).
 
 **Policy:** PRs must pass validation before merge to `main`. `main` is the
 production config branch.
@@ -157,6 +157,6 @@ Rollback test procedure (safe drill):
 
 - `validate.yml` and `deploy.yml` are the GitOps workflows; the legacy `ci.yml`
   was superseded to avoid duplicate/conflicting pipelines.
-- Deploy is **idempotent** (`make up` / `docker compose up -d` converges).
+- Deploy is **idempotent** (`make up` converges).
 - Rollback is a config redeploy, not a data rollback. Do not run `down -v`.
 - Stateful data safety and DB restore: see `docs/backup-monitoring.md`.
