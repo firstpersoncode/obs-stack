@@ -45,6 +45,7 @@ module "manager_init" {
   obs_repo_url   = var.obs_repo_url
   obs_repo_ref   = var.obs_repo_ref
   obs_stack_name = var.obs_stack_name
+  stack_profile  = var.environment
 }
 
 # Workers need manager IP; resolved per-provider below via output.

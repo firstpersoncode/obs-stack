@@ -3,7 +3,7 @@ services:
     image: redash/redash:26.9.0
     command: create_db
     environment:
-      REDASH_DATABASE_URL: postgresql://${REDASH_DB_USER:-redash}:${REDASH_DB_PASSWORD:-change_me}@postgres:5432/${REDASH_DB_NAME:-redash}
+      REDASH_DATABASE_URL: postgresql://redash:${REDASH_DB_PASSWORD}@postgres:5432/redash
       REDASH_SECRET_KEY: ${REDASH_SECRET_KEY:-change_me}
       REDASH_COOKIE_SECRET: ${REDASH_COOKIE_SECRET:-change_me}
     networks:
@@ -21,7 +21,7 @@ services:
     image: redash/redash:26.9.0
     command: server
     environment:
-      REDASH_DATABASE_URL: postgresql://${REDASH_DB_USER:-redash}:${REDASH_DB_PASSWORD:-change_me}@postgres:5432/${REDASH_DB_NAME:-redash}
+      REDASH_DATABASE_URL: postgresql://redash:${REDASH_DB_PASSWORD}@postgres:5432/redash
       REDASH_SECRET_KEY: ${REDASH_SECRET_KEY:-change_me}
       REDASH_COOKIE_SECRET: ${REDASH_COOKIE_SECRET:-change_me}
     networks:
@@ -29,7 +29,7 @@ services:
     healthcheck:
       test:
       - CMD-SHELL
-      - wget -qO- http://localhost:5000/redash/ping || exit 1
+      - curl -fsS http://localhost:5000/redash/ping || exit 1
       interval: 15s
       timeout: 5s
       retries: 10
@@ -55,7 +55,7 @@ services:
     image: redash/redash:26.9.0
     command: worker
     environment:
-      REDASH_DATABASE_URL: postgresql://${REDASH_DB_USER:-redash}:${REDASH_DB_PASSWORD:-change_me}@postgres:5432/${REDASH_DB_NAME:-redash}
+      REDASH_DATABASE_URL: postgresql://redash:${REDASH_DB_PASSWORD}@postgres:5432/redash
       REDASH_SECRET_KEY: ${REDASH_SECRET_KEY:-change_me}
       REDASH_COOKIE_SECRET: ${REDASH_COOKIE_SECRET:-change_me}
     networks:
@@ -81,7 +81,7 @@ services:
     image: redash/redash:26.9.0
     command: scheduler
     environment:
-      REDASH_DATABASE_URL: postgresql://${REDASH_DB_USER:-redash}:${REDASH_DB_PASSWORD:-change_me}@postgres:5432/${REDASH_DB_NAME:-redash}
+      REDASH_DATABASE_URL: postgresql://redash:${REDASH_DB_PASSWORD}@postgres:5432/redash
       REDASH_SECRET_KEY: ${REDASH_SECRET_KEY:-change_me}
       REDASH_COOKIE_SECRET: ${REDASH_COOKIE_SECRET:-change_me}
     networks:

@@ -12,12 +12,16 @@ on:
   pull_request:
     branches: [main]
     paths:
+      - 'infra/**'
+      - 'apps/**'
       - 'Makefile'
       - '.env.example'
       - '.github/workflows/**'
   push:
     branches: [main]
     paths:
+      - 'infra/**'
+      - 'apps/**'
       - 'Makefile'
       - '.env.example'
       - '.github/workflows/**'
@@ -54,8 +58,9 @@ jobs:
       - name: Validate dev swarm stack
         run: |
           set -a && . ./.env && set +a
+          export OBS_ENV=dev
           STACK_ARGS="-c infra/stack.dev.yml"
-          for f in apps/*/dev/stack.yml apps/*/dev/stack.yml; do
+          for f in apps/*/dev/stack.yml apps/*/dev/config.yml; do
             [ -f "$f" ] && STACK_ARGS="$STACK_ARGS -c $f"
           done
           STACK_ROOT=$GITHUB_WORKSPACE docker stack config $STACK_ARGS > /tmp/dev-stack.rendered.yml
@@ -64,8 +69,9 @@ jobs:
       - name: Validate prod swarm stack
         run: |
           set -a && . ./.env && set +a
+          export OBS_ENV=prod
           STACK_ARGS="-c infra/stack.prod.yml"
-          for f in apps/*/prod/stack.yml apps/*/prod/stack.yml; do
+          for f in apps/*/prod/stack.yml apps/*/prod/config.yml; do
             [ -f "$f" ] && STACK_ARGS="$STACK_ARGS -c $f"
           done
           STACK_ROOT=$GITHUB_WORKSPACE docker stack config $STACK_ARGS > /tmp/prod-stack.rendered.yml
@@ -87,6 +93,29 @@ jobs:
               truthy: disable
               line-length: {max: 200}
               empty-lines: {max: 1}
+              indentation: {indent-sequences: consistent, spaces: consistent}
+
+      - name: Setup Terraform
+        uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: 1.9.8
+
+      - name: Terraform fmt (check)
+        run: terraform fmt -check -recursive infra/terraform
+
+      - name: Terraform init (root, no backend)
+        run: terraform -chdir=infra/terraform init -backend=false -input=false
+
+      - name: Terraform validate (root)
+        run: terraform -chdir=infra/terraform validate -no-color
+
+      - name: Cloud-init contract sanity
+        run: |
+          test -f infra/cloud-init/manager.yaml
+          test -f infra/cloud-init/worker.yaml
+          grep -q "docker swarm init" infra/cloud-init/manager.yaml
+          grep -q "docker swarm join" infra/cloud-init/worker.yaml
+          echo "cloud-init manager/worker contracts present"
 
   smoke-test:
     name: Smoke test stack (swarm dev)
@@ -103,32 +132,37 @@ jobs:
         run: |
           docker swarm init 2>/dev/null || true
           set -a && . ./.env && set +a
+          export OBS_ENV=dev
           STACK_ARGS="-c infra/stack.dev.yml"
-          for f in apps/*/dev/stack.yml apps/*/dev/stack.yml; do
+          for f in apps/*/dev/stack.yml apps/*/dev/config.yml; do
             [ -f "$f" ] && STACK_ARGS="$STACK_ARGS -c $f"
           done
           STACK_ROOT=$GITHUB_WORKSPACE docker stack deploy --prune --resolve-image always $STACK_ARGS obs-stack
 
       - name: Wait for services
         run: |
+          ready=0
           for i in $(seq 1 60); do
-            if docker stack services obs-stack --format '{{.Replicas}}' | grep -q '0/'; then
-              sleep 5; continue
+            if ! docker stack services obs-stack --format '{{.Name}} {{.Replicas}}' \
+                | grep -vE 'redash-init|wal-g-init-perms|node-exporter' | grep -q '0/'; then
+              ready=1; break
             fi
-            running=$(docker stack services obs-stack --format '{{.Replicas}}' | grep -c '/')
-            if [ "$running" -ge 10 ]; then echo "All services running ($running)"; break; fi
             sleep 5
           done
+          if [ "$ready" != "1" ]; then
+            echo "Core services did not all become ready"
+            docker stack services obs-stack
+            exit 1
+          fi
           docker stack services obs-stack
 
       - name: Verify endpoints
         run: |
-          set +e
-          curl -sf http://127.0.0.1:5000/redash/ -o /dev/null && echo "Redash OK" || echo "Redash not ready"
-          curl -sf http://127.0.0.1:3000/api/health && echo "Grafana OK"
-          curl -sf http://127.0.0.1:9090/-/healthy && echo "Prometheus OK"
-          curl -sf http://127.0.0.1:3100/ready && echo "Loki OK"
-          curl -sf http://127.0.0.1/health && echo "Nginx OK"
+          set -e
+          curl -sf http://127.0.0.1/health >/dev/null && echo "Nginx OK"
+          curl -sf http://127.0.0.1/redash/ -o /dev/null && echo "Redash OK"
+          curl -sf http://127.0.0.1/grafana/ -o /dev/null && echo "Grafana OK"
+          curl -sf http://127.0.0.1/prometheus/ -o /dev/null && echo "Prometheus OK"
 
       - name: Tear down
         if: always()

@@ -77,11 +77,13 @@ ${secret_put_script}
         chmod 600 "$ENV_FILE"
       fi
       set -a; . "$ENV_FILE"; set +a
-      STACK_ARGS="-c $DEST/infra/stack.prod.yml"
-      for f in $DEST/apps/*/prod/stack.yml $DEST/apps/*/prod/config.yml; do
+      ENV_PROFILE="${stack_profile}"
+      export OBS_ENV="$${ENV_PROFILE}"
+      STACK_ARGS="-c $DEST/infra/stack.$${ENV_PROFILE}.yml"
+      for f in $DEST/apps/*/$${ENV_PROFILE}/stack.yml $DEST/apps/*/$${ENV_PROFILE}/config.yml; do
         [ -f "$f" ] && STACK_ARGS="$STACK_ARGS -c $f"
       done
-docker stack deploy --prune --resolve-image always $STACK_ARGS "$STACK"
+      docker stack deploy --prune --resolve-image always $STACK_ARGS "$STACK"
       echo "obs-bootstrap: stack deployed ($STACK)"
 
 runcmd:

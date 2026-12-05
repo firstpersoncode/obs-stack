@@ -11,9 +11,10 @@ on:
   push:
     branches: [main]
     paths:
+      - 'infra/stack.*.yml'
+      - 'apps/**'
       - 'Makefile'
       - '.env.example'
-      - 'apps/**'
   workflow_dispatch:
     inputs:
       ref:
@@ -57,13 +58,15 @@ jobs:
           STACK_NAME: obs-stack
         run: |
           set -euo pipefail
+          ENV_PROFILE="${{ github.event.inputs.env_profile || 'prod' }}"
           ssh -o StrictHostKeyChecking=accept-new "${DEPLOY_USER}@${DEPLOY_HOST}" \
-            "DEPLOY_PATH='${DEPLOY_PATH}' DEPLOY_REF='${DEPLOY_REF}' ENV_FILE='${ENV_FILE}' ENV_PROFILE='${{ github.event.inputs.env_profile || 'prod' }}' STACK_NAME='${STACK_NAME}' bash -s" <<'REMOTE'
+            "DEPLOY_PATH='${DEPLOY_PATH}' DEPLOY_REF='${DEPLOY_REF}' ENV_FILE='${ENV_FILE}' ENV_PROFILE='${ENV_PROFILE}' STACK_NAME='${STACK_NAME}' bash -s" <<'REMOTE'
             set -euo pipefail
             cd "${DEPLOY_PATH:-/opt/obs-stack}"
             git fetch --all --prune
             git checkout --detach "${DEPLOY_REF}"
             export STACK_ROOT="$(pwd)"
+            export OBS_ENV="${ENV_PROFILE:-dev}"
             ENV_FILE_PATH="${ENV_FILE:-/etc/obs-stack/obs-stack.env}"
             if [ -f "$ENV_FILE_PATH" ]; then
               set -a; . "$ENV_FILE_PATH"; set +a
@@ -80,7 +83,7 @@ jobs:
               docker run --rm --network "$NET" \
                 -e REDASH_LOG_LEVEL=INFO \
                 -e REDASH_REDIS_URL=redis://redis:6379/0 \
-                -e REDASH_DATABASE_URL="postgresql://${REDASH_DB_USER:-redash}:${REDASH_DB_PASSWORD:-change_me}@postgres:5432/${REDASH_DB_NAME:-redash}" \
+                -e REDASH_DATABASE_URL="postgresql://redash:${REDASH_DB_PASSWORD}@postgres:5432/redash" \
                 -e REDASH_SECRET_KEY="${REDASH_SECRET_KEY:-change_me}" \
                 -e REDASH_COOKIE_SECRET="${REDASH_COOKIE_SECRET:-change_me}" \
                 redash/redash:26.9.0 create_db || true

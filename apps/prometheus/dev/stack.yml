@@ -56,4 +56,4 @@ volumes:
   prometheus_data: null
 configs:
   prometheus_yml:
-    file: ../prometheus.swarm.yml
+    file: ${STACK_ROOT:-.}/apps/prometheus/prometheus.swarm.yml

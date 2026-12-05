@@ -66,7 +66,7 @@ _check-env:
 
 up: _check-env
 	@set -a && . $(ENV_FILE_EFFECTIVE) && set +a && \
-	STACK_ROOT=$(CURDIR) docker stack deploy --prune --resolve-image always \
+	STACK_ROOT=$(CURDIR) OBS_ENV=$(ENV) docker stack deploy --prune --resolve-image always \
 	  -c $(STACK_FILE) $(foreach f,$(SERVICE_STACKS),-c $(f)) $(STACK_NAME)
 	@echo "==> Stack deployed. Run: make bootstrap ENV_FILE=$(ENV_FILE_EFFECTIVE)  (first deploy only)"
 
@@ -84,7 +84,7 @@ logs:
 
 config: _check-env
 	@set -a && . $(ENV_FILE_EFFECTIVE) && set +a && \
-	STACK_ROOT=$(CURDIR) docker stack config -c $(STACK_FILE) $(foreach f,$(SERVICE_STACKS),-c $(f))
+	STACK_ROOT=$(CURDIR) OBS_ENV=$(ENV) docker stack config -c $(STACK_FILE) $(foreach f,$(SERVICE_STACKS),-c $(f))
 
 init:
 	docker swarm init || true
@@ -98,7 +98,7 @@ bootstrap: _check-env
 	docker run --rm --network $$NET \
 	  -e REDASH_LOG_LEVEL=INFO \
 	  -e REDASH_REDIS_URL=redis://redis:6379/0 \
-	  -e REDASH_DATABASE_URL="postgresql://$${REDASH_DB_USER:-redash}:$${REDASH_DB_PASSWORD:-change_me}@postgres:5432/$${REDASH_DB_NAME:-redash}" \
+	  -e REDASH_DATABASE_URL="postgresql://redash:${REDASH_DB_PASSWORD}@postgres:5432/redash" \
 	  -e REDASH_SECRET_KEY="$${REDASH_SECRET_KEY:-change_me}" \
 	  -e REDASH_COOKIE_SECRET="$${REDASH_COOKIE_SECRET:-change_me}" \
 	  redash/redash:26.9.0 create_db || true
