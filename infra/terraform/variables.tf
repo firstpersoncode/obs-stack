@@ -143,6 +143,19 @@ variable "azure_dns_zone_resource_group" {
   default = ""
 }
 
+# DigitalOcean
+variable "digitalocean_token" {
+  description = "DigitalOcean API token (digitalocean provider only)."
+  type        = string
+  sensitive   = true
+  default     = ""
+}
+variable "digitalocean_vpc_uuid" {
+  description = "Existing DO VPC UUID (optional)."
+  type        = string
+  default     = ""
+}
+
 # libvirt (dev local VMs)
 variable "libvirt_uri" {
   description = "libvirt URI (e.g. qemu:///system or qemu+ssh://user@host/system)."

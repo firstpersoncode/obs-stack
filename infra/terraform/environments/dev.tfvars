@@ -15,15 +15,15 @@ name_prefix    = "obs-stack"
 manager_count = 1
 worker_count  = 0
 
-region               = "local"
+region                = "local"
 manager_instance_type = "local-4c-4g"
 worker_instance_type  = "local-2c-4g"
 
 # Local VM sizing (libvirt)
-libvirt_uri             = "qemu:///system"
-libvirt_pool            = "default"
-libvirt_network         = "default"
-libvirt_base_image      = "https://cloud-images.ubuntu.com/noble/current/noble-server-cloudimg-amd64.img"
+libvirt_uri               = "qemu:///system"
+libvirt_pool              = "default"
+libvirt_network           = "default"
+libvirt_base_image        = "https://cloud-images.ubuntu.com/noble/current/noble-server-cloudimg-amd64.img"
 libvirt_manager_memory_mb = 4096
 libvirt_manager_vcpus     = 2
 libvirt_worker_memory_mb  = 4096

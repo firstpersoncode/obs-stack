@@ -14,9 +14,9 @@ locals {
 }
 
 output "cloud_provider" { value = var.cloud_provider }
-output "environment"    { value = var.environment }
-output "managers"       { value = local.manager_nodes }
-output "workers"        { value = local.worker_nodes }
+output "environment" { value = var.environment }
+output "managers" { value = local.manager_nodes }
+output "workers" { value = local.worker_nodes }
 output "manager_public_ip" {
   value = length(local.manager_nodes) > 0 ? local.manager_nodes[0].public_ip : null
 }

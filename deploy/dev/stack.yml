@@ -38,11 +38,11 @@ volumes:
 
 configs:
   prometheus_yml:
-    file: ../../apps/observer/prometheus/prometheus.swarm.yml
+    file: ../../config/observer/prometheus/prometheus.swarm.yml
   loki_config:
-    file: ../../apps/observer/loki/loki-config.yaml
+    file: ../../config/observer/loki/loki-config.yaml
   alloy_config:
-    file: ../../apps/observer/alloy/config.alloy
+    file: ../../config/observer/alloy/config.alloy
   nginx_conf:
     file: ./nginx.conf
 
@@ -97,7 +97,7 @@ services:
       AWS_S3_FORCE_PATH_STYLE: ${AWS_S3_FORCE_PATH_STYLE:-}
     volumes:
       - postgres_data:/var/lib/postgresql/data
-      - ${STACK_ROOT:-.}/database/postgres/init-appdb.sh:/docker-entrypoint-initdb.d/init-appdb.sh:ro
+      - ${STACK_ROOT:-.}/config/postgres/init-appdb.sh:/docker-entrypoint-initdb.d/init-appdb.sh:ro
       - walg_backups:/var/lib/postgresql/backups
     networks: [obs]
     healthcheck:
@@ -131,7 +131,7 @@ services:
     command: ["redis-server", "/usr/local/etc/redis/redis.conf"]
     volumes:
       - redis_data:/data
-      - ${STACK_ROOT:-.}/database/redis/redis.conf:/usr/local/etc/redis/redis.conf:ro
+      - ${STACK_ROOT:-.}/config/redis/redis.conf:/usr/local/etc/redis/redis.conf:ro
     networks: [obs]
     healthcheck:
       test: ["CMD", "redis-cli", "ping"]
@@ -156,8 +156,8 @@ services:
       CLOUDBEAVER_ROOT_URI: /cloudbeaver/
     volumes:
       - cloudbeaver_data:/opt/cloudbeaver/workspace
-      - ${STACK_ROOT:-.}/apps/cloud-beaver/cloudbeaver.conf:/opt/cloudbeaver/conf/cloudbeaver.conf:ro
-      - ${STACK_ROOT:-.}/apps/cloud-beaver/initial-data-sources.conf:/opt/cloudbeaver/conf/initial-data-sources.conf:ro
+      - ${STACK_ROOT:-.}/config/cloud-beaver/cloudbeaver.conf:/opt/cloudbeaver/conf/cloudbeaver.conf:ro
+      - ${STACK_ROOT:-.}/config/cloud-beaver/initial-data-sources.conf:/opt/cloudbeaver/conf/initial-data-sources.conf:ro
     networks: [obs]
     healthcheck:
       test: ["CMD-SHELL", "wget -qO- http://localhost:8978/cloudbeaver/ || exit 1"]
@@ -333,7 +333,7 @@ services:
       GF_DATABASE_SSL_MODE: disable
     volumes:
       - grafana_data:/var/lib/grafana
-      - ${STACK_ROOT:-.}/apps/observer/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ${STACK_ROOT:-.}/config/observer/grafana/provisioning:/etc/grafana/provisioning:ro
     networks: [obs]
     healthcheck:
       test: ["CMD-SHELL", "wget -qO- http://localhost:3000/api/health || exit 1"]
@@ -362,7 +362,7 @@ services:
       - "--web.external-url=${PROMETHEUS_EXTERNAL_URL:-http://127.0.0.1/prometheus/}"
     volumes:
       - prometheus_data:/prometheus
-      - ${STACK_ROOT:-.}/apps/observer/prometheus/rules:/etc/prometheus/rules:ro
+      - ${STACK_ROOT:-.}/config/observer/prometheus/rules:/etc/prometheus/rules:ro
     configs:
       - source: prometheus_yml
         target: /etc/prometheus/prometheus.yml
@@ -473,7 +473,7 @@ services:
     volumes:
       - postgres_data:/var/lib/postgresql/data:ro
       - walg_backups:/var/lib/postgresql/backups
-      - ${STACK_ROOT:-.}/apps/walg/backup-loop.sh:/opt/walg/backup-loop.sh:ro
+      - ${STACK_ROOT:-.}/config/walg/backup-loop.sh:/opt/walg/backup-loop.sh:ro
     networks: [obs]
     deploy:
       replicas: 1
@@ -497,7 +497,7 @@ services:
       - source: nginx_conf
         target: /etc/nginx/nginx.conf
     volumes:
-      - ${STACK_ROOT:-.}/apps/portal:/usr/share/nginx/html/portal:ro
+      - ${STACK_ROOT:-.}/config/portal:/usr/share/nginx/html/portal:ro
     networks: [obs]
     healthcheck:
       test: ["CMD-SHELL", "wget -qO- http://127.0.0.1/health || exit 1"]
