@@ -1,7 +1,10 @@
-# Secrets and local state
+# Secrets and local state (never commit real env files; only *.env.example)
 .env
-.env.local
-.env.*.local
+.env.*
+*.env
+*.env.*
+!.env.example
+!*.env.example
 
 # Data volumes / state
 data/
