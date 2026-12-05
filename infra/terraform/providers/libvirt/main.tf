@@ -22,9 +22,14 @@ variable "image" { type = string }
 variable "ssh_public_key" { type = string }
 variable "ssh_allowed_cidr" { type = string }
 variable "vpc_cidr" { type = string }
-variable "user_data" { type = string, sensitive = true }
-variable "tags" { type = map(string), default = {} }
-
+variable "user_data" {
+  type      = string
+  sensitive = true
+}
+variable "tags" {
+  type    = map(string)
+  default = {}
+}
 
 resource "libvirt_volume" "base" {
   name   = "${var.name}-base.qcow2"
@@ -75,7 +80,7 @@ resource "libvirt_domain" "vm" {
 }
 
 output "instance_id" { value = libvirt_domain.vm.id }
-output "public_ip"   { value = try(libvirt_domain.vm.network_interface[0].addresses[0], "") }
-output "private_ip"  { value = try(libvirt_domain.vm.network_interface[0].addresses[0], "") }
-output "hostname"    { value = var.name }
-output "role"        { value = var.role }
+output "public_ip" { value = try(libvirt_domain.vm.network_interface[0].addresses[0], "") }
+output "private_ip" { value = try(libvirt_domain.vm.network_interface[0].addresses[0], "") }
+output "hostname" { value = var.name }
+output "role" { value = var.role }

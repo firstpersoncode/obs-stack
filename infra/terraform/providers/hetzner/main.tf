@@ -7,10 +7,22 @@ terraform {
   }
 }
 
-variable "hcloud_token" { type = string; sensitive = true }
-variable "domain" { type = string, default = "" }
-variable "dns_zone" { type = string, default = "" }
-variable "swarm_manager_ip" { type = string, default = "" }
+variable "hcloud_token" {
+  type      = string
+  sensitive = true
+}
+variable "domain" {
+  type    = string
+  default = ""
+}
+variable "dns_zone" {
+  type    = string
+  default = ""
+}
+variable "swarm_manager_ip" {
+  type    = string
+  default = ""
+}
 
 # contract vars
 variable "name" { type = string }
@@ -21,9 +33,14 @@ variable "image" { type = string }
 variable "ssh_public_key" { type = string }
 variable "ssh_allowed_cidr" { type = string }
 variable "vpc_cidr" { type = string }
-variable "user_data" { type = string, sensitive = true }
-variable "tags" { type = map(string), default = {} }
-
+variable "user_data" {
+  type      = string
+  sensitive = true
+}
+variable "tags" {
+  type    = map(string)
+  default = {}
+}
 
 locals {
   labels = merge(var.tags, { role = var.role, name = var.name })
@@ -110,7 +127,7 @@ resource "hcloud_server" "this" {
 }
 
 output "instance_id" { value = hcloud_server.this.id }
-output "public_ip"   { value = hcloud_server.this.ipv4_address }
-output "private_ip"  { value = hcloud_server.this.ipv4_address }
-output "hostname"    { value = var.name }
-output "role"        { value = var.role }
+output "public_ip" { value = hcloud_server.this.ipv4_address }
+output "private_ip" { value = hcloud_server.this.ipv4_address }
+output "hostname" { value = var.name }
+output "role" { value = var.role }

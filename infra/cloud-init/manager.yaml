@@ -77,7 +77,7 @@ ${secret_put_script}
         chmod 600 "$ENV_FILE"
       fi
       set -a; . "$ENV_FILE"; set +a
-      docker stack deploy --prune --resolve-image always -c "$DEST/deploy/swarm/stack.yml" "$STACK"
+      docker stack deploy --prune --resolve-image always -c "$DEST/swarm/stack.yml" "$STACK"
       echo "obs-bootstrap: stack deployed ($STACK)"
 
 runcmd:

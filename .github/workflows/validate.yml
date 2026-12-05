@@ -66,7 +66,7 @@ jobs:
       - name: Validate swarm stack config (render)
         run: |
           set -a && . ./.env && set +a
-          STACK_ROOT=$GITHUB_WORKSPACE docker stack config -c deploy/swarm/stack.yml > /tmp/swarm-stack.rendered.yml
+          STACK_ROOT=$GITHUB_WORKSPACE docker stack config -c swarm/stack.yml > /tmp/swarm-stack.rendered.yml
           test -s /tmp/swarm-stack.rendered.yml
           ! grep -n "container_name:" /tmp/swarm-stack.rendered.yml
 

@@ -7,7 +7,7 @@ Implementation: Kanban `t_8208300a`.
 ## What changed
 
 - **Compose mode unchanged** (default): `make up` / `make up ENV=prod ...` still use `compose.yaml` + `deploy/{dev,prod}/compose.yaml`.
-- **Swarm mode added** (opt-in): `deploy/swarm/stack.yml` + `deploy/swarm/nginx.conf` + `apps/observer/prometheus/prometheus.swarm.yml`.
+- **Swarm mode added** (opt-in): `swarm/stack.yml` + `swarm/nginx.conf` + `apps/observer/prometheus/prometheus.swarm.yml`.
 - **Makefile** gained `swarm-init`, `swarm-config`, `swarm-up`, `swarm-bootstrap`, `swarm-ps`, `swarm-logs`, `swarm-down`.
 
 ## Key Swarm adaptations
@@ -61,7 +61,7 @@ docker service logs -f --tail=100 obs-stack_nginx
 
 ### 5) Rolling update (zero-downtime for stateless)
 ```bash
-# example: update redash-server image tag in deploy/swarm/stack.yml, then:
+# example: update redash-server image tag in swarm/stack.yml, then:
 make swarm-up ENV_FILE=.env
 # or force a rolling restart:
 docker service update --force obs-stack_redash-server
@@ -86,13 +86,13 @@ Compose rollback remains available: `make swarm-down && make up`.
 
 ## Open questions resolved (per design §13)
 
-- **O1 (DRY stack files):** kept separate Swarm stack (`deploy/swarm/stack.yml`) + CI `docker stack config` render check. Service names match Compose; future improvement can generate from a single source.
+- **O1 (DRY stack files):** kept separate Swarm stack (`swarm/stack.yml`) + CI `docker stack config` render check. Service names match Compose; future improvement can generate from a single source.
 - **O2 (ingress mode):** `mode: host` on manager for predictable ingress (recommended for prod). Swarm routing mesh not used for the public gateway.
 - **O3 (secrets):** env interpolation for MVP/dev parity; Docker secrets recommended for real prod (follow-up).
 
 ## Validation performed (local)
 
-- `docker stack config -c deploy/swarm/stack.yml` renders cleanly (with `STACK_ROOT` set).
+- `docker stack config -c swarm/stack.yml` renders cleanly (with `STACK_ROOT` set).
 - `docker stack deploy` on a single-node Swarm succeeded (services created; nginx/prometheus/loki/redis/postgres/node-exporter/alloy/wal-g-backup reached running).
 - Swarm gateway health endpoint responded: `{"status":"ok","service":"obs-stack-gateway","mode":"swarm"}`.
 - Overlay DNS/service discovery confirmed from inside nginx task (`getent hosts redis`, `getent hosts redash-server` resolved on overlay network).
@@ -105,4 +105,4 @@ Compose rollback remains available: `make swarm-down && make up`.
 - Bind-mounted app configs/provisioning require `STACK_ROOT` on the manager (and same path on any node running those tasks).
 - Prometheus rules are bind-mounted from repo; consider baking into image or Swarm config for multi-node.
 - Real multi-node end-to-end test requires a second node/VM (not available in this single-machine run). Single-node Swarm validates the stack contract.
-- Prod TLS/auth Swarm overlay (secrets, cert mounts, host-mode 443) should be added as `deploy/swarm/stack.prod.yml` when deploying to real prod.
+- Prod TLS/auth Swarm overlay (secrets, cert mounts, host-mode 443) should be added as `swarm/stack.prod.yml` when deploying to real prod.

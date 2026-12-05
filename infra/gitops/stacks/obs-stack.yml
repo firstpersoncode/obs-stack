@@ -8,7 +8,7 @@
 #
 # Direct:
 #   set -a && . ./.env && set +a
-#   STACK_ROOT=$(pwd) docker stack deploy --prune -c deploy/swarm/stack.yml obs-stack
+#   STACK_ROOT=$(pwd) docker stack deploy --prune -c swarm/stack.yml obs-stack
 #
 # Notes:
 # - No container_name (Swarm assigns task names).

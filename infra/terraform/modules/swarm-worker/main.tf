@@ -1,11 +1,23 @@
 # Renders worker cloud-init. Identical across dev/prod/providers.
 
-variable "hostname" { type = string }
-variable "ssh_public_key" { type = string }
-variable "admin_cidr" { type = string }
-variable "vpc_cidr" { type = string }
-variable "manager_ip" { type = string }
-variable "secret_manager" { type = any }
+variable "hostname" {
+  type = string
+}
+variable "ssh_public_key" {
+  type = string
+}
+variable "admin_cidr" {
+  type = string
+}
+variable "vpc_cidr" {
+  type = string
+}
+variable "manager_ip" {
+  type = string
+}
+variable "secret_manager" {
+  type = any
+}
 
 locals {
   sm          = var.secret_manager
@@ -106,5 +118,11 @@ locals {
   })
 }
 
-output "user_data" { value = local.user_data; sensitive = true }
-output "secret_path" { value = local.secret_path }
+output "user_data" {
+  value     = local.user_data
+  sensitive = true
+}
+
+output "secret_path" {
+  value = local.secret_path
+}

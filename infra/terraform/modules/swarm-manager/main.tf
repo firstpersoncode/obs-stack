@@ -1,14 +1,36 @@
 # Renders manager cloud-init. Identical across dev/prod/providers.
 
-variable "hostname" { type = string }
-variable "ssh_public_key" { type = string }
-variable "admin_cidr" { type = string }
-variable "vpc_cidr" { type = string }
-variable "advertise_ip" { type = string, default = "" }
-variable "secret_manager" { type = any }
-variable "obs_repo_url" { type = string, default = "" }
-variable "obs_repo_ref" { type = string, default = "main" }
-variable "obs_stack_name" { type = string, default = "obs-stack" }
+variable "hostname" {
+  type = string
+}
+variable "ssh_public_key" {
+  type = string
+}
+variable "admin_cidr" {
+  type = string
+}
+variable "vpc_cidr" {
+  type = string
+}
+variable "advertise_ip" {
+  type    = string
+  default = ""
+}
+variable "secret_manager" {
+  type = any
+}
+variable "obs_repo_url" {
+  type    = string
+  default = ""
+}
+variable "obs_repo_ref" {
+  type    = string
+  default = "main"
+}
+variable "obs_stack_name" {
+  type    = string
+  default = "obs-stack"
+}
 
 locals {
   sm          = var.secret_manager
@@ -116,5 +138,11 @@ locals {
   })
 }
 
-output "user_data" { value = local.user_data; sensitive = true }
-output "secret_path" { value = local.secret_path }
+output "user_data" {
+  value     = local.user_data
+  sensitive = true
+}
+
+output "secret_path" {
+  value = local.secret_path
+}

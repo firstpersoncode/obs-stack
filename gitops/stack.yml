@@ -2,9 +2,9 @@
 # ------------------------------------------------------------
 # This is the Swarm-mode stack definition. Compose remains the default dev path.
 # Deploy: docker stack deploy --prune -c gitops/stack.yml obs-stack
-# Or:     make swarm-up ENV_FILE=.env  (uses deploy/swarm/stack.yml)
+# Or:     make swarm-up ENV_FILE=.env  (uses swarm/stack.yml)
 #
-# Keep this file in sync with deploy/swarm/stack.yml (same content, paths relative to this file).
+# Keep this file in sync with swarm/stack.yml (same content, paths relative to this file).
 
 networks:
   obs:
@@ -30,7 +30,7 @@ configs:
   alloy_config:
     file: ../apps/observer/alloy/config.alloy
   nginx_conf:
-    file: ../deploy/swarm/nginx.conf
+    file: ../swarm/nginx.conf
 
 services:
   wal-g-init-perms:

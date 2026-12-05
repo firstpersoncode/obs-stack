@@ -20,7 +20,7 @@ endif
 COMPOSE := docker compose --env-file $(ENV_FILE_EFFECTIVE) $(COMPOSE_FILES)
 STACK_ROOT ?= $(CURDIR)
 SWARM_STACK ?= obs-stack
-SWARM_FILES := -c deploy/swarm/stack.yml
+SWARM_FILES := -c swarm/stack.yml
 
 .PHONY: help up down ps logs config compose _check-env swarm-init swarm-config swarm-up swarm-bootstrap swarm-down swarm-ps swarm-logs
 
