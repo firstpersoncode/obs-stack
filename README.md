@@ -17,7 +17,7 @@ External by default (client-managed):
 - File/object storage (S3, R2, etc.)
 - Enterprise Kafka and any HA/replicated/compliance-bound data
 
-Machine model: single machine first; multi-machine via Docker Swarm when needed. Autoscaling is not provided on a single machine. Provisioning is zero-touch via Terraform + cloud-init (future phase).
+Machine model: single machine first; multi-machine via Docker Swarm when needed. Autoscaling is not provided on a single machine. Provisioning is zero-touch via Terraform + cloud-init (same codebase for dev/prod; only tfvars change).
 
 See the ADR in Notion: "ADR: obs-stack as PaaS — Product Direction and Architecture Boundary".
 
@@ -147,12 +147,39 @@ Prod profile: TLS gateway 80/443 only, basic auth (defense-in-depth), internal s
 - `apps/<service>/stack.yml` — per-service Swarm stack definition
 - `apps/` — all service configuration files (organized by service)
 - `apps/portal/` — static portal (`index.html`, `services.json`)
+- `infra/terraform/` — unified Terraform (dev/prod) + provider modules (libvirt/hetzner/aws/azure/digitalocean)
+- `infra/cloud-init/` — identical manager/worker cloud-init templates
 - `Makefile` — `ENV=dev|prod` entrypoint
+
+Note: the deployable Swarm artifact is the rendered merge of `infra/stack.<env>.yml` + `apps/*/<env>/{stack.yml,config.yml}` (see `make config` / validate workflow). No separate monolithic committed stack file is kept, to avoid drift from the per-app source of truth.
+
+## Provisioning (Terraform + cloud-init)
+
+One codebase, two var-files. Same Terraform modules, same cloud-init, same Swarm stack.
+
+```bash
+# Dev (local libvirt/KVM VMs)
+terraform -chdir=infra/terraform init
+terraform -chdir=infra/terraform apply -var-file=environments/dev.tfvars
+
+# Prod (cloud VPS; default hetzner in environments/prod.tfvars)
+terraform -chdir=infra/terraform init
+terraform -chdir=infra/terraform apply -var-file=environments/prod.tfvars
+```
+
+Notes:
+- Set `ssh_public_key` (and provider creds/region/size) in the selected tfvars file before apply.
+- Dev uses `cloud_provider=libvirt` and `secret_manager.provider=none` (local-only; not for prod).
+- Prod uses a real secret manager (`aws`/`azure`/`gcp`/`vault`) for Swarm join-token exchange.
+- Cloud-init installs Docker, initializes/joins Swarm, and bootstraps `docker stack deploy` from the repo (identical flow for dev/prod; only vars differ).
+- For non-Azure plans, AzureRM provider validation may require dummy ARM_* env vars or `-target` on the selected module; see `infra/terraform/README.md`.
+- Real-cloud/libvirt E2E provisioning requires provider credentials and explicit approval (creates paid resources / needs local libvirt daemon). This repo validates config/contracts in CI; run the apply commands above in an approved environment.
 
 ## GitOps CI/CD
 
-- `validate.yml` — PR/push gate: validates dev+prod Swarm stack config and runs a dev smoke test (path-filtered to config changes).
-- `deploy.yml` — deploys to the target host on merge to `main` (or manual `workflow_dispatch` with a specific `ref` for rollback). CI holds only deploy SSH credentials; app secrets stay in a host env file outside the repo.
+- `validate.yml` — PR/push gate: validates dev+prod Swarm stack render, runs a dev smoke test, and runs Terraform fmt/init/validate + cloud-init contract checks.
+- `provision.yml` — Terraform GitOps (plan on PR/manual, apply on merge to `main` / manual dispatch). Select env via tfvars.
+- `deploy.yml` — deploys Swarm stack to the target manager on merge to `main` (or manual `workflow_dispatch` with a specific `ref` for rollback). CI holds only deploy SSH credentials; app secrets stay in a host env file outside the repo.
 - Rollback: revert the bad commit on `main` (auto-redeploy) or re-run Deploy with a known-good `ref`. See `docs/rollback.md`.
 - Pipeline/secrets/setup details: `docs/gitops-pipeline.md`.
 

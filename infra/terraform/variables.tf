@@ -135,6 +135,22 @@ variable "azure_subscription_id" {
   type        = string
   default     = ""
 }
+variable "azure_tenant_id" {
+  description = "Azure tenant ID (azure provider only)."
+  type        = string
+  default     = ""
+}
+variable "azure_client_id" {
+  description = "Azure client ID / SP (azure provider only)."
+  type        = string
+  default     = ""
+}
+variable "azure_client_secret" {
+  description = "Azure client secret (azure provider only)."
+  type        = string
+  sensitive   = true
+  default     = ""
+}
 variable "azure_resource_group_name" {
   type    = string
   default = ""

@@ -31,6 +31,11 @@ variable "obs_stack_name" {
   type    = string
   default = "obs-stack"
 }
+variable "stack_profile" {
+  description = "Deployment profile: dev or prod (selects infra/stack.<profile>.yml and apps/*/<profile>/)."
+  type        = string
+  default     = "prod"
+}
 
 locals {
   sm          = var.secret_manager
@@ -134,6 +139,7 @@ locals {
     obs_repo_url      = var.obs_repo_url
     obs_repo_ref      = var.obs_repo_ref
     obs_stack_name    = var.obs_stack_name
+    stack_profile     = var.stack_profile
     secret_put_script = indent(6, trimspace(join("\n", compact([local.install_script, local.put_script]))))
   })
 }

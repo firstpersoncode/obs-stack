@@ -31,56 +31,134 @@ variable "tags" {
   default = {}
 }
 
+# Base image volume (downloaded once per node from image URL/path).
 resource "libvirt_volume" "base" {
-  name   = "${var.name}-base.qcow2"
-  pool   = var.libvirt_pool
-  source = var.image
-  format = "qcow2"
+  name = "${var.name}-base.qcow2"
+  pool = var.libvirt_pool
+
+  create = {
+    content = {
+      url = var.image
+    }
+  }
 }
 
+# Writable overlay disk backed by the base image.
 resource "libvirt_volume" "disk" {
-  name           = "${var.name}.qcow2"
-  pool           = var.libvirt_pool
-  base_volume_id = libvirt_volume.base.id
-  size           = 20 * 1024 * 1024 * 1024
+  name     = "${var.name}.qcow2"
+  pool     = var.libvirt_pool
+  capacity = 20 * 1024 * 1024 * 1024
+
+  backing_store = {
+    path = libvirt_volume.base.path
+    format = {
+      type = "qcow2"
+    }
+  }
+
+  target = {
+    format = {
+      type = "qcow2"
+    }
+  }
 }
 
 resource "libvirt_cloudinit_disk" "init" {
   name      = "${var.name}-cloudinit.iso"
-  pool      = var.libvirt_pool
   user_data = var.user_data
   meta_data = yamlencode({ instance-id = var.name, local-hostname = var.name })
 }
 
+# NOTE: dmacvicar/libvirt provider v0.9.x schema (attribute-shaped domain/devices).
+# Cloud-init is attached as a CDROM disk sourced from the generated ISO.
 resource "libvirt_domain" "vm" {
-  name   = var.name
-  memory = var.memory_mb
-  vcpu   = var.vcpus
+  name      = var.name
+  type      = "kvm"
+  memory    = var.memory_mb
+  vcpu      = var.vcpus
+  running   = true
+  autostart = true
 
-  cloudinit = libvirt_cloudinit_disk.init.id
-
-  disk {
-    volume_id = libvirt_volume.disk.id
-  }
-
-  network_interface {
-    network_name   = var.libvirt_network
-    wait_for_lease = true
-  }
-
-  console {
-    type        = "pty"
-    target_port = "0"
-    target_type = "serial"
-  }
-
-  cpu {
+  cpu = {
     mode = "host-passthrough"
+  }
+
+  os = {
+    type         = "hvm"
+    type_arch    = "x86_64"
+    type_machine = "q35"
+  }
+
+  devices = {
+    disks = [
+      {
+        source = {
+          volume = {
+            pool   = var.libvirt_pool
+            volume = libvirt_volume.disk.name
+          }
+        }
+        target = {
+          dev = "vda"
+          bus = "virtio"
+        }
+        driver = {
+          name = "qemu"
+          type = "qcow2"
+        }
+      },
+      {
+        device = "cdrom"
+        source = {
+          file = {
+            file = libvirt_cloudinit_disk.init.path
+          }
+        }
+        target = {
+          dev = "sda"
+          bus = "sata"
+        }
+        driver = {
+          name = "qemu"
+          type = "raw"
+        }
+      }
+    ]
+
+    interfaces = [
+      {
+        type  = "network"
+        model = { type = "virtio" }
+        source = {
+          network = {
+            network = var.libvirt_network
+          }
+        }
+      }
+    ]
+
+    consoles = [
+      {
+        type        = "pty"
+        target_port = 0
+        target_type = "serial"
+      }
+    ]
+
+    graphics = [
+      {
+        vnc = {
+          auto_port = true
+          listen    = "127.0.0.1"
+        }
+      }
+    ]
   }
 }
 
 output "instance_id" { value = libvirt_domain.vm.id }
-output "public_ip" { value = try(libvirt_domain.vm.network_interface[0].addresses[0], "") }
-output "private_ip" { value = try(libvirt_domain.vm.network_interface[0].addresses[0], "") }
+# IP discovery depends on DHCP lease visibility/qemu-guest-agent; not guaranteed.
+output "public_ip" { value = "" }
+output "private_ip" { value = "" }
 output "hostname" { value = var.name }
 output "role" { value = var.role }

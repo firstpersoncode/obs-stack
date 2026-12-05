@@ -66,7 +66,7 @@ _check-env:
 
 up: _check-env
 	@set -a && . $(ENV_FILE_EFFECTIVE) && set +a && \
-	STACK_ROOT=$(CURDIR) docker stack deploy --prune --resolve-image always \
+	STACK_ROOT=$(CURDIR) OBS_ENV=$(ENV) docker stack deploy --prune --resolve-image always \
 	  -c $(STACK_FILE) $(foreach f,$(SERVICE_STACKS),-c $(f)) $(STACK_NAME)
 	@echo "==> Stack deployed. Run: make bootstrap ENV_FILE=$(ENV_FILE_EFFECTIVE)  (first deploy only)"
 
@@ -84,7 +84,7 @@ logs:
 
 config: _check-env
 	@set -a && . $(ENV_FILE_EFFECTIVE) && set +a && \
-	STACK_ROOT=$(CURDIR) docker stack config -c $(STACK_FILE) $(foreach f,$(SERVICE_STACKS),-c $(f))
+	STACK_ROOT=$(CURDIR) OBS_ENV=$(ENV) docker stack config -c $(STACK_FILE) $(foreach f,$(SERVICE_STACKS),-c $(f))
 
 init:
 	docker swarm init || true

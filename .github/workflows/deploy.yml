@@ -11,9 +11,10 @@ on:
   push:
     branches: [main]
     paths:
+      - 'infra/stack.*.yml'
+      - 'apps/**'
       - 'Makefile'
       - '.env.example'
-      - 'apps/**'
   workflow_dispatch:
     inputs:
       ref:
@@ -64,6 +65,7 @@ jobs:
             git fetch --all --prune
             git checkout --detach "${DEPLOY_REF}"
             export STACK_ROOT="$(pwd)"
+            export OBS_ENV="${ENV_PROFILE:-dev}"
             ENV_FILE_PATH="${ENV_FILE:-/etc/obs-stack/obs-stack.env}"
             if [ -f "$ENV_FILE_PATH" ]; then
               set -a; . "$ENV_FILE_PATH"; set +a
