@@ -166,8 +166,6 @@ services:
       retries: 10
     deploy:
       replicas: 1
-      placement:
-        constraints: [node.role == manager]
       restart_policy:
         condition: on-failure
       resources:
@@ -192,8 +190,6 @@ services:
       retries: 10
     deploy:
       replicas: 1
-      placement:
-        constraints: [node.role == manager]
       restart_policy:
         condition: on-failure
       resources:
@@ -219,8 +215,6 @@ services:
     deploy:
       mode: replicated
       replicas: 0
-      placement:
-        constraints: [node.role == manager]
       restart_policy:
         condition: none
       resources:
@@ -250,8 +244,6 @@ services:
       retries: 10
     deploy:
       replicas: 2
-      placement:
-        constraints: [node.role == manager]
       restart_policy:
         condition: on-failure
         delay: 5s
@@ -286,8 +278,6 @@ services:
     networks: [obs]
     deploy:
       replicas: 2
-      placement:
-        constraints: [node.role == manager]
       restart_policy:
         condition: on-failure
         delay: 5s
@@ -319,8 +309,6 @@ services:
     networks: [obs]
     deploy:
       replicas: 1
-      placement:
-        constraints: [node.role == manager]
       restart_policy:
         condition: on-failure
         delay: 5s
