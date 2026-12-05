@@ -15,7 +15,7 @@ services:
       GF_DATABASE_SSL_MODE: disable
     volumes:
     - grafana_data:/var/lib/grafana
-    - ${STACK_ROOT:-.}/apps/observer/grafana/provisioning:/etc/grafana/provisioning:ro
+    - ${STACK_ROOT:-.}/apps/grafana/provisioning:/etc/grafana/provisioning:ro
     networks:
     - obs
     healthcheck:

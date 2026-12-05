@@ -78,7 +78,7 @@ ${secret_put_script}
       fi
       set -a; . "$ENV_FILE"; set +a
       STACK_ARGS="-c $DEST/deploy/prod/base.yml"
-for f in $DEST/apps/*/stack.yml $DEST/apps/observer/*/stack.yml; do
+for f in $DEST/apps/*/stack.yml $DEST/apps/*/stack.yml; do
   [ -f "$f" ] && STACK_ARGS="$STACK_ARGS -c $f"
 done
 docker stack deploy --prune --resolve-image always $STACK_ARGS "$STACK"

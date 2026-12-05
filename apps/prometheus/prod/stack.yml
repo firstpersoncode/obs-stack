@@ -10,7 +10,7 @@ services:
     - --web.external-url=${PROMETHEUS_EXTERNAL_URL:-http://127.0.0.1/prometheus/}
     volumes:
     - prometheus_data:/prometheus
-    - ${STACK_ROOT:-.}/apps/observer/prometheus/rules:/etc/prometheus/rules:ro
+    - ${STACK_ROOT:-.}/apps/prometheus/rules:/etc/prometheus/rules:ro
     configs:
     - source: prometheus_yml
       target: /etc/prometheus/prometheus.yml

@@ -2,26 +2,31 @@ services:
   nginx:
     image: nginx:1.27-alpine
     ports:
-    - target: 80
-      published: 80
+    - published: 80
+      target: 80
       protocol: tcp
       mode: host
+    volumes:
+    - ${STACK_ROOT:-.}/apps/portal:/usr/share/nginx/html/portal:ro
+    - ${STACK_ROOT:-.}/apps/grafana/dev/nginx.conf:/etc/nginx/apps/grafana.conf:ro
+    - ${STACK_ROOT:-.}/apps/cloud-beaver/dev/nginx.conf:/etc/nginx/apps/cloudbeaver.conf:ro
+    - ${STACK_ROOT:-.}/apps/redisinsight/dev/nginx.conf:/etc/nginx/apps/redisinsight.conf:ro
+    - ${STACK_ROOT:-.}/apps/redash/dev/nginx.conf:/etc/nginx/apps/redash.conf:ro
+    - ${STACK_ROOT:-.}/apps/portal/dev/nginx.conf:/etc/nginx/apps/portal.conf:ro
     configs:
     - source: nginx_conf
       target: /etc/nginx/nginx.conf
-    volumes:
-    - ${STACK_ROOT:-.}/apps/portal:/usr/share/nginx/html/portal:ro
     networks:
     - obs
     healthcheck:
       test:
       - CMD-SHELL
-      - wget -qO- http://127.0.0.1/health || exit 1
-      interval: 15s
+      - wget -q --spider http://127.0.0.1/health || exit 1
+      interval: 30s
       timeout: 5s
       retries: 5
     deploy:
-      replicas: 1
+      replicas: 2
       placement:
         constraints:
         - node.role == manager
@@ -29,7 +34,7 @@ services:
         condition: on-failure
       update_config:
         parallelism: 1
-        delay: 10s
+        delay: 5s
         failure_action: rollback
         order: start-first
       rollback_config:
@@ -37,5 +42,5 @@ services:
         order: start-first
       resources:
         limits:
-          cpus: '0.25'
-          memory: 128M
+          cpus: '0.50'
+          memory: 256M

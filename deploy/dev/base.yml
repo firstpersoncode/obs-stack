@@ -14,10 +14,10 @@ volumes:
   walg_backups: null
 configs:
   prometheus_yml:
-    file: ../../apps/observer/prometheus/prometheus.swarm.yml
+    file: ../../apps/prometheus/prometheus.swarm.yml
   loki_config:
-    file: ../../apps/observer/loki/loki-config.yaml
+    file: ../../apps/loki/loki-config.yaml
   alloy_config:
-    file: ../../apps/observer/alloy/config.alloy
+    file: ../../apps/alloy/config.alloy
   nginx_conf:
     file: ../../apps/nginx/dev/nginx.conf

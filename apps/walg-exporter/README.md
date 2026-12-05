@@ -39,9 +39,9 @@ Written as gauges (default label `target="local"`; set `WALG_BACKUP_TARGET` to t
 ## Run manually
 
 ```bash
-python3 apps/observer/walg-exporter/walg_backup_metrics.py --print
+python3 apps/walg-exporter/walg_backup_metrics.py --print
 # or write a file
-python3 apps/observer/walg-exporter/walg_backup_metrics.py \
+python3 apps/walg-exporter/walg_backup_metrics.py \
   --output ./data/walg-backup/walg_backup.prom
 ```
 
@@ -75,7 +75,7 @@ Environment=WALG_BACKUP_TARGET=local
 # If opted in to the software-house-controlled backup target, set the label to
 # that configured target name instead (e.g. software-house-s3). WAL-G target/config
 # itself is provided via WAL-G's own env/config outside this repo.
-ExecStart=/usr/bin/python3 /opt/obs-stack/apps/observer/walg-exporter/walg_backup_metrics.py
+ExecStart=/usr/bin/python3 /opt/obs-stack/apps/walg-exporter/walg_backup_metrics.py
 ```
 
 `/etc/systemd/system/walg-backup-metrics.timer`

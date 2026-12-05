@@ -38,10 +38,10 @@ The following paths and responsibilities exist in the current repository:
 | `apps/redash/provision-redash-datasource.sh` | Idempotent Redash datasource provisioning script |
 | `apps/postgres/init-appdb.sh` | First initialization of the local AppDB, sample tables/data, and read only database role |
 | `apps/redis/redis.conf` | Redis persistence, memory, and runtime configuration |
-| `apps/observer/prometheus/prometheus.yml` | Prometheus scrape configuration |
-| `apps/observer/loki/loki-config.yaml` | Loki storage, schema, and retention configuration |
-| `apps/observer/alloy/config.alloy` | Docker container log discovery and forwarding to Loki |
-| `apps/observer/grafana/provisioning/datasources/datasources.yaml` | Grafana Prometheus and Loki datasource provisioning |
+| `apps/prometheus/prometheus.yml` | Prometheus scrape configuration |
+| `apps/loki/loki-config.yaml` | Loki storage, schema, and retention configuration |
+| `apps/alloy/config.alloy` | Docker container log discovery and forwarding to Loki |
+| `apps/grafana/provisioning/datasources/datasources.yaml` | Grafana Prometheus and Loki datasource provisioning |
 
 Always inspect the current tree before relying on this list. Do not assume an undocumented path, dashboard, script, or service exists.
 
@@ -127,12 +127,12 @@ Do not assume Redis databases, key prefixes, queue names, or application ownersh
 
 ### 3.6 Metrics and logs
 
-Prometheus is configured by `apps/observer/prometheus/prometheus.yml`. The current scrape jobs are:
+Prometheus is configured by `apps/prometheus/prometheus.yml`. The current scrape jobs are:
 
 - Prometheus itself.
 - Node Exporter at `node-exporter:9100`.
 
-Grafana provisions Prometheus and Loki datasources from `apps/observer/grafana/provisioning/datasources/datasources.yaml`.
+Grafana provisions Prometheus and Loki datasources from `apps/grafana/provisioning/datasources/datasources.yaml`.
 
 Grafana Alloy uses Docker service discovery and the Docker socket to discover container logs, then forwards them to Loki at `http://loki:3100/loki/api/v1/push`.
 
