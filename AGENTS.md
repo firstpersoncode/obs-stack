@@ -47,6 +47,10 @@ Manager-runtime bundles: `database` (postgres, wal-g, cloudbeaver), `grafana` (g
 
 Always inspect the current tree before relying on this list. Do not assume an undocumented path, dashboard, script, or service exists.
 
+### Adding a new service
+
+Use the "Adding a new service" section in `apps/README.md` for the full checklist. In short: manager-runtime services go under `apps/manager/<app>/` and worker-only services go under `apps/worker/<app>/`; add the service to an existing bundle when it shares that bundle's lifecycle, or create a new bundle only for independent deployment, config, or lifecycle. Include `dev/stack.yml`, optional `dev/config.yml`, and the `prod/` equivalents. Discovery, Nginx routing, and placement rules are documented in `apps/README.md`; follow them and validate with `make config ENV=dev` and `make config ENV=prod`.
+
 ## 3. Runtime Architecture
 
 ### 3.1 Swarm stack
