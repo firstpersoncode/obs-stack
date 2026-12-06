@@ -26,7 +26,8 @@ services:
       timeout: 5s
       retries: 5
     deploy:
-      replicas: 2
+      # Single-node default. On multi-node Swarm set >=2 (one replica per node; host port 80).
+      replicas: 1
       placement:
         constraints:
         - node.role == manager

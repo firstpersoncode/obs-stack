@@ -44,11 +44,12 @@ Notes:
 - `.env.example` is the committed dev env template; `.env` is local (gitignored). Never commit secrets.
 - Grafana metadata is stored in Postgres (`grafana` DB on `postgres`), not SQLite. `grafana_data` volume remains for plugins/cache only.
 - Every service has `deploy.resources.limits` (CPU + memory) to prevent a single container from starving the stack. Defaults are sized by role (infra higher, observability medium, gateway low); app/client services (Redash, CloudBeaver, RedisInsight) are configurable via env vars (`APP_CPU_LIMIT`/`APP_MEM_LIMIT` as fallback, or per-service `REDASH_*`/`CLOUDBEAVER_*`/`REDISINSIGHT_*` overrides). See `.env.example`. Verify with `docker stats`.
+- Swarm configs are immutable. After changing a mounted config file (`nginx.conf`, `prometheus.swarm.yml`, `loki-config.yaml`, `config.alloy`), redeploy cleanly with `make down && make up` (volumes are preserved); `make up` alone cannot update existing config content.
 
 ## Grafana Postgres backend
 
 - Grafana uses `GF_DATABASE_TYPE=postgres` (configured in `apps/grafana/dev/stack.yml` and `apps/grafana/prod/stack.yml`) with DB `grafana` and role `grafana`.
-- On a fresh Postgres volume, `apps/postgres/init-appdb.sh` creates the `grafana` DB/role idempotently (password from `GRAFANA_DB_PASSWORD`).
+- On a fresh Postgres volume, `apps/database/init-appdb.sh` creates the `grafana` DB/role idempotently (password from `GRAFANA_DB_PASSWORD`).
 - Grafana metadata lives in the same Postgres instance as Redash metadata (`postgres`), so Postgres backups (WAL-G) cover both automatically.
 
 ```bash
@@ -142,16 +143,29 @@ Prod profile: TLS gateway 80/443 only, basic auth (defense-in-depth), internal s
 
 ## Layout
 
-- `infra/stack.dev.yml` — dev Swarm base (networks, volumes, configs)
-- `infra/stack.prod.yml` — prod Swarm base (networks, volumes, configs)
-- `apps/<service>/{dev,prod}/stack.yml` — per-service Swarm stack definition
-- `apps/` — all service configuration files (organized by service)
+- `infra/stack.dev.yml` — dev Swarm base (shared networks; per-app stacks add volumes/configs)
+- `infra/stack.prod.yml` — prod Swarm base (shared networks; per-app stacks add volumes/configs)
+- `apps/<app>/{dev,prod}/stack.yml` — per-app-bundle Swarm stack definition (one bundle can contain several services)
+- `apps/` — all service configuration files, organized by app bundle
 - `apps/portal/` — static portal (`index.html`, `services.json`)
 - `infra/terraform/` — unified Terraform (dev/prod) + provider modules (libvirt/hetzner/aws/azure/digitalocean)
 - `infra/cloud-init/` — identical manager/worker cloud-init templates
 - `Makefile` — `ENV=dev|prod` entrypoint
 
 Note: the deployable Swarm artifact is the rendered merge of `infra/stack.<env>.yml` + `apps/*/<env>/{stack.yml,config.yml}` (see `make config` / validate workflow). No separate monolithic committed stack file is kept, to avoid drift from the per-app source of truth.
+
+### Bundled apps
+
+Services are grouped into app bundles so related components share an app folder, config, and lifecycle:
+
+| App bundle | Services |
+| --- | --- |
+| `database` | `postgres`, `wal-g-init-perms`, `wal-g-backup`, `cloudbeaver` |
+| `grafana` | `grafana`, `alloy`, `loki`, `prometheus`, `node-exporter` |
+| `redash` | `redash-init`, `redash-server`, `redash-worker`, `redash-scheduler` |
+| `redis` | `redis`, `redisinsight` |
+| `nginx` | `nginx` (gateway) |
+| `portal` | — (static assets mounted into nginx) |
 
 ## Provisioning (Terraform + cloud-init)
 
@@ -185,8 +199,8 @@ Notes:
 
 ## Ops notes
 
-- CloudBeaver: `http://127.0.0.1/cloudbeaver/` (first-run admin setup). Config in `apps/cloud-beaver/`.
+- CloudBeaver: `http://127.0.0.1/cloudbeaver/` (first-run admin setup). Config in `apps/database/`.
 - RedisInsight: `http://127.0.0.1/redisinsight/` (browser Redis UI). On first launch add the local Redis connection manually in the UI: host `redis`, port `6379` (no auth/TLS in this stack). Data persists in the `redisinsight_data` Docker volume.
 - Redash datasource provisioning: `apps/redash/provision-redash-datasource.sh` (see script/env vars).
 - DBHub/Redash/Grafana MCP are local Hermes integrations (`~/.hermes/config.yaml`); do not put secrets in git.
-- WAL-G backup monitoring (obs-stack DB backups): `apps/walg-exporter/walg_backup_metrics.py` writes `obs_backup_*` metrics to `${WALG_TEXTFILE_DIR:-./data/walg-backup}/walg_backup.prom` (node_exporter textfile collector). Prometheus rules: `apps/prometheus/rules/walg-backup.rules.yml`. Grafana dashboard is provisioned from `apps/grafana/provisioning/dashboards/` (auto-load on startup). Default target is local; opt-in to software-house-controlled S3/R2 is env-only (`WALG_S3_PREFIX` + credentials) and metrics label can be set via `WALG_BACKUP_TARGET` (no code change). Runbook: `docs/backup-monitoring.md`.
+- WAL-G backup monitoring (obs-stack DB backups): `apps/database/walg_backup_metrics.py` writes `obs_backup_*` metrics to `${WALG_TEXTFILE_DIR:-./data/walg-backup}/walg_backup.prom` (node_exporter textfile collector). Prometheus rules: `apps/grafana/rules/walg-backup.rules.yml`. Grafana dashboard is provisioned from `apps/grafana/provisioning/dashboards/` (auto-load on startup). Default target is local; opt-in to software-house-controlled S3/R2 is env-only (`WALG_S3_PREFIX` + credentials) and metrics label can be set via `WALG_BACKUP_TARGET` (no code change). Runbook: `docs/backup-monitoring.md`.

@@ -27,21 +27,23 @@ The following paths and responsibilities exist in the current repository:
 
 | Path | Responsibility |
 | --- | --- |
-| `infra/stack.{dev,prod}.yml` | Defines the Docker Swarm networks, volumes, and configs (shared base) |
-| `apps/<service>/stack.yml` | Defines individual Docker Swarm services per app |
+| `infra/stack.{dev,prod}.yml` | Defines the shared Docker Swarm base (currently the `obs` overlay network); per-app stacks add volumes/configs |
+| `apps/<app>/{dev,prod}/stack.yml` | Defines the services for one app bundle in dev/prod (one bundle can contain several services) |
 | `.env.example` | Documents environment variables required by the Compose stack and agent MCP integrations |
 | `.gitignore` | Excludes local secrets, local data, logs, and generated dependencies |
 | `apps/nginx/dev/nginx.conf` | Nginx gateway config for local dev |
 | `apps/nginx/prod/nginx.conf` | Nginx gateway config for production hardening profile |
-| `apps/cloud-beaver/cloudbeaver.conf` | CloudBeaver server and application configuration |
-| `apps/cloud-beaver/initial-data-sources.conf` | Initial read only AppDB connection for CloudBeaver |
+| `apps/database/cloudbeaver.conf` | CloudBeaver server and application configuration |
+| `apps/database/initial-data-sources.conf` | Initial read only AppDB connection for CloudBeaver |
 | `apps/redash/provision-redash-datasource.sh` | Idempotent Redash datasource provisioning script |
-| `apps/postgres/init-appdb.sh` | First initialization of the local AppDB, sample tables/data, and read only database role |
+| `apps/database/init-appdb.sh` | First initialization of the local AppDB, sample tables/data, and read only database role |
 | `apps/redis/redis.conf` | Redis persistence, memory, and runtime configuration |
-| `apps/prometheus/prometheus.yml` | Prometheus scrape configuration |
-| `apps/loki/loki-config.yaml` | Loki storage, schema, and retention configuration |
-| `apps/alloy/config.alloy` | Docker container log discovery and forwarding to Loki |
+| `apps/grafana/prometheus.swarm.yml` | Prometheus scrape configuration for Swarm (route-prefix aware); `apps/grafana/prometheus.yml` is the non-Swarm variant |
+| `apps/grafana/loki-config.yaml` | Loki storage, schema, and retention configuration |
+| `apps/grafana/config.alloy` | Docker container log discovery and forwarding to Loki |
 | `apps/grafana/provisioning/datasources/datasources.yaml` | Grafana Prometheus and Loki datasource provisioning |
+
+App bundles: `database` (postgres, wal-g, cloudbeaver), `grafana` (grafana, alloy, loki, prometheus, node-exporter), `redash` (server/worker/scheduler/init), `redis` (redis, redisinsight), `nginx` (gateway), `portal` (static assets only). `make` discovers `apps/*/{dev,prod}/stack.yml` and `config.yml`.
 
 Always inspect the current tree before relying on this list. Do not assume an undocumented path, dashboard, script, or service exists.
 
@@ -51,7 +53,7 @@ Always inspect the current tree before relying on this list. Do not assume an un
 
 The Swarm project is named `obs-stack` and uses one bridge network named `obs`.
 
-Images are version pinned in `apps/<service>/stack.yml`. Do not replace pinned versions with `latest`. Any image upgrade must be deliberate, checked for compatibility, and documented with the reason and validation evidence.
+Images are version pinned in `apps/<app>/{dev,prod}/stack.yml`. Do not replace pinned versions with `latest`. Any image upgrade must be deliberate, checked for compatibility, and documented with the reason and validation evidence.
 
 Persistent state is stored in named Docker volumes:
 
@@ -107,7 +109,7 @@ When troubleshooting a path or redirect issue, inspect both the upstream applica
 There is one PostgreSQL container, `postgres`, with two logical databases:
 
 - `redash`, used for Redash metadata.
-- `appdb`, the local application database initialized by `apps/postgres/init-appdb.sh`.
+- `appdb`, the local application database initialized by `apps/database/init-appdb.sh`.
 
 The initialization script creates sample `users` and `orders` tables and an `app_ro` login role with SELECT privileges on the initialized schema. The script is mounted into the PostgreSQL image's first initialization directory. PostgreSQL initialization scripts run when the data directory is first initialized, not on every container restart.
 
@@ -119,7 +121,7 @@ Do not grant write privileges to `app_ro`, use an administrative database accoun
 
 ### 3.5 Redis
 
-Redis is a single instance defined in `apps/redis/stack.yml`, configured by `apps/redis/redis.conf`.
+Redis is a single instance defined in `apps/redis/{dev,prod}/stack.yml`, configured by `apps/redis/redis.conf` (the same bundle also runs RedisInsight).
 
 Current configuration enables append only persistence, uses a 256 MB memory limit with `allkeys-lru`, and binds inside the container. The host port is published only on loopback. Redash uses Redis for its cache and queues. The same instance is available for application caching and queue use. In a multi-node Swarm deployment, Redis runs on a stateful node (pinned via placement constraints) and is accessible to all services over the overlay network.
 
@@ -127,7 +129,7 @@ Do not assume Redis databases, key prefixes, queue names, or application ownersh
 
 ### 3.6 Metrics and logs
 
-Prometheus is configured by `apps/prometheus/prometheus.yml`. The current scrape jobs are:
+Prometheus is configured by `apps/grafana/prometheus.swarm.yml` (the Swarm variant; `apps/grafana/prometheus.yml` is the non-Swarm variant). The current scrape jobs are:
 
 - Prometheus itself.
 - Node Exporter at `node-exporter:9100`.
@@ -174,7 +176,7 @@ The README also documents external Hermes configuration for DBHub, Redash, and G
 
 Do not replace real credentials with placeholders in an existing user environment. Do not rotate credentials, change authentication, or overwrite local configuration unless the task explicitly authorizes it.
 
-Important existing configuration behavior to preserve and verify when touching database initialization: `apps/postgres/init-appdb.sh` currently has a fallback value for `APP_DB_PASSWORD`. Do not silently treat that fallback as a secure default. Any change to required environment validation or initialization semantics must account for existing persistent volumes and be documented.
+Important existing configuration behavior to preserve and verify when touching database initialization: `apps/database/init-appdb.sh` currently has a fallback value for `APP_DB_PASSWORD`. Do not silently treat that fallback as a secure default. Any change to required environment validation or initialization semantics must account for existing persistent volumes and be documented.
 
 ## 5. Local Development Workflow
 

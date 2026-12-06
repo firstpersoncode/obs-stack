@@ -131,4 +131,3 @@ volumes:
   postgres_data: null
   cloudbeaver_data: null
   walg_backups: null
-

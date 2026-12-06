@@ -11,7 +11,7 @@ This document describes how obs-stack monitors its **own database backups** prod
 
 ## How metrics are produced
 
-`apps/walg-exporter/walg_backup_metrics.py` is a thin wrapper around WAL-G's built-in status commands:
+`apps/database/walg_backup_metrics.py` is a thin wrapper around WAL-G's built-in status commands:
 
 1. Runs `wal-g backup-list --json --detail` (configurable via `WALG_BACKUP_LIST_ARGS`).
    - Parses JSON (or falls back to table/text parsing) to compute backup count, latest backup timestamp, and latest backup size.
@@ -37,7 +37,7 @@ All metrics are gauges with a low-cardinality `target` label (default `local`; s
 ## Where the .prom file lives
 
 - **Exporter default output:** `/var/lib/node_exporter/textfile_collector/walg_backup.prom`
-- **In this compose stack:** node_exporter mounts `${WALG_TEXTFILE_DIR:-./data/walg-backup}` (host) to `/var/lib/node_exporter/textfile_collector` (container, read-only) and runs with:
+- **In this Swarm stack:** node_exporter mounts `${WALG_TEXTFILE_DIR:-./data/walg-backup}` (host) to `/var/lib/node_exporter/textfile_collector` (container, read-only) and runs with:
   - `--collector.textfile.directory=/var/lib/node_exporter/textfile_collector`
 
 So the default host-visible file is:
@@ -53,14 +53,14 @@ The `data/` directory is gitignored; `.prom` output files must not be committed.
 Manual run (prints metrics):
 
 ```bash
-python3 apps/walg-exporter/walg_backup_metrics.py --print
+python3 apps/database/walg_backup_metrics.py --print
 ```
 
 Write to the stack's default host directory:
 
 ```bash
 mkdir -p ./data/walg-backup
-python3 apps/walg-exporter/walg_backup_metrics.py \
+python3 apps/database/walg_backup_metrics.py \
   --output ./data/walg-backup/walg_backup.prom \
   --target local
 ```
@@ -68,23 +68,23 @@ python3 apps/walg-exporter/walg_backup_metrics.py \
 For the software-house S3/R2 opt-in (WAL-G already configured for that target via its own env/config):
 
 ```bash
-python3 apps/walg-exporter/walg_backup_metrics.py \
+python3 apps/database/walg_backup_metrics.py \
   --output ./data/walg-backup/walg_backup.prom \
   --target software-house-s3
 ```
 
-Recommended scheduling: every 5 minutes (systemd timer/cron) on the host that has WAL-G access to the configured backup target. See `apps/walg-exporter/README.md` for a systemd example.
+Recommended scheduling: every 5 minutes (systemd timer/cron) on the host that has WAL-G access to the configured backup target. See `apps/database/README.md` for a systemd example.
 
 ## Prometheus / Grafana / Alert wiring
 
 - **node_exporter** exposes textfile metrics at `node-exporter:9100` (existing Prometheus scrape job).
-- **Prometheus** loads alert rules from `apps/prometheus/rules/*.yml` (mounted to `/etc/prometheus/rules`).
+- **Prometheus** loads alert rules from `apps/grafana/rules/*.yml` (mounted to `/etc/prometheus/rules`).
 - **Grafana** provisions dashboards from `apps/grafana/provisioning/dashboards/` (auto-loaded on startup; no manual UI import).
 - **Alertmanager**: rules are defined in Prometheus rule files and are ready for Alertmanager routing when Alertmanager is added (obs-stack gap #3). Until then, alerts are visible in Prometheus/Grafana Alerts UI.
 
 ## Alert rules
 
-Defined in `apps/prometheus/rules/walg-backup.rules.yml`:
+Defined in `apps/grafana/rules/walg-backup.rules.yml`:
 
 | Alert | Condition | Severity |
 |---|---|---|
@@ -133,18 +133,18 @@ Defined in `apps/prometheus/rules/walg-backup.rules.yml`:
 Syntax/format checks:
 
 ```bash
-python3 -m py_compile apps/walg-exporter/walg_backup_metrics.py
+python3 -m py_compile apps/database/walg_backup_metrics.py
 python3 -m json.tool apps/grafana/provisioning/dashboards/json/walg-backup.json >/dev/null
 ```
 
-Prometheus rule check (uses Docker image in this repo's toolchain style):
+Prometheus config and rule check (uses Docker image in this repo's toolchain style):
 
 ```bash
 docker run --rm --entrypoint promtool \
-  -v "$PWD/apps/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro" \
-  -v "$PWD/apps/prometheus/rules:/etc/prometheus/rules:ro" \
+  -v "$PWD/apps/grafana/prometheus.swarm.yml:/etc/prometheus/prometheus.yml:ro" \
+  -v "$PWD/apps/grafana/rules:/etc/prometheus/rules:ro" \
   prom/prometheus:v2.55.1 \
-  check rules /etc/prometheus/rules/walg-backup.rules.yml
+  check config /etc/prometheus/prometheus.yml
 ```
 
 Local smoke (no real WAL-G needed): run the wrapper against fake commands via PATH to generate a `.prom`, mount `./data/walg-backup` into node_exporter, then query Prometheus for `obs_backup_*`.

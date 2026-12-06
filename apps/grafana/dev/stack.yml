@@ -27,6 +27,29 @@ services:
         limits:
           cpus: '1.00'
           memory: 512M
+  alloy:
+    image: grafana/alloy:v1.5.1
+    command:
+    - run
+    - /etc/alloy/config.alloy
+    - --server.http.listen-addr=0.0.0.0:12345
+    - --storage.path=/var/lib/alloy/data
+    volumes:
+    - /var/run/docker.sock:/var/run/docker.sock:ro
+    - alloy_data:/var/lib/alloy/data
+    configs:
+    - source: alloy_config
+      target: /etc/alloy/config.alloy
+    networks:
+    - obs
+    deploy:
+      mode: global
+      restart_policy:
+        condition: on-failure
+      resources:
+        limits:
+          cpus: '0.50'
+          memory: 256M
   loki:
     image: grafana/loki:3.3.2
     command:
