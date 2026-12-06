@@ -2,7 +2,7 @@
 
 obs-stack is a Docker Swarm based Platform-as-a-Service (PaaS): a multi-machine-first platform that hosts client applications, cache, queues/Kafka, and the observability stack, with obs-stack as the single entry point (Nginx + TLS + load balancing) for all client traffic. Client production databases and file/object storage remain external by default (managed cloud providers); obs-stack hosts them only for small/MVP clients with best-effort durability.
 
-Services run across Swarm nodes via explicit placement constraints. Nginx, Postgres, WAL-G, Grafana, Loki, Prometheus, and Redis are pinned to the manager. Redash, CloudBeaver, RedisInsight, and the global Alloy/node-exporter services can run on any node; CloudBeaver and RedisInsight keep local data volumes, so their data is node-local. Only Nginx publishes a host port; all other services are reachable on the `obs` overlay network or through Nginx.
+Services run across Swarm nodes via explicit placement constraints. Nginx, Postgres, WAL-G, Grafana, Loki, Prometheus, and Redis are pinned to the manager. Redash is the only auxiliary service and is pinned to worker nodes. CloudBeaver and RedisInsight have no placement constraint and can run on any node; they keep local data volumes, so their data is node-local. Only Nginx publishes a host port; all other services are reachable on the `obs` overlay network or through Nginx.
 
 ## Platform boundary
 
@@ -166,6 +166,8 @@ Services are grouped into app bundles so related components share an app folder,
 | `redis` | `redis`, `redisinsight` |
 | `nginx` | `nginx` (gateway) |
 | `portal` | — (static assets mounted into nginx) |
+
+Redash is pinned to worker nodes and is the only auxiliary service. The deployment must include at least one worker (`worker_count >= 1`); without one, Redash services stay pending while the manager runtime runs.
 
 ## Provisioning (Terraform + cloud-init)
 

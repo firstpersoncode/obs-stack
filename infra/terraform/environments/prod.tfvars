@@ -11,7 +11,8 @@ environment    = "prod"
 name_prefix    = "obs-stack"
 
 manager_count = 1
-worker_count  = 0 # set >=1 for real multi-node Swarm
+# Redash is pinned to worker nodes; provide at least one worker.
+worker_count = 1
 
 region                = "fsn1" # Hetzner location (nbg1/fsn1/hel1/ash/hil/sin)
 manager_instance_type = "cx32" # 4 vCPU / 8 GB (recommended manager)

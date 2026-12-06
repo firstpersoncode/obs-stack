@@ -11,9 +11,10 @@ cloud_provider = "libvirt"
 environment    = "dev"
 name_prefix    = "obs-stack"
 
-# Single-node Swarm (manager only) — enough for full dev parity.
+# Manager plus one worker — Redash runs on the worker; the manager runs the core runtime.
 manager_count = 1
-worker_count  = 0
+# Redash is pinned to worker nodes; provide at least one worker.
+worker_count = 1
 
 region                = "local"
 manager_instance_type = "local-4c-4g"
