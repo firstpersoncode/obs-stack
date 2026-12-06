@@ -7,6 +7,9 @@ rule_files:
 
 scrape_configs:
   - job_name: prometheus
+    # Prometheus is started with --web.route-prefix=/prometheus, so its
+    # metrics endpoint lives under that prefix.
+    metrics_path: /prometheus/metrics
     static_configs:
       - targets: ['localhost:9090']
 

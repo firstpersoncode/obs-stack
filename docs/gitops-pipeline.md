@@ -29,9 +29,8 @@ configuration changes.
 1. `validate-compose`
    - `docker stack config` for **dev** stack (`infra/stack.dev.yml`) using `.env.example`.
    - `docker stack config` for **prod** stack (`infra/stack.prod.yml`) using `.env.example` plus dummy
-     required prod-only values (`TLS_CERT_PATH`, `TLS_KEY_PATH`,
-     `BASIC_AUTH_HTPASSWD_PATH`, `OBS_STACK_PUBLIC_HOST`) so `${VAR:?}` guards
-     are satisfied during parse-only validation. No real secrets are used.
+     prod-only values (`TLS_CERT_PATH`, `TLS_KEY_PATH`,
+     `BASIC_AUTH_HTPASSWD_PATH`, `OBS_STACK_PUBLIC_HOST`); no real secrets are used.
    - YAML lint (yamllint).
 2. `smoke-test` (runs after validation)
    - Boots the dev stack (`docker stack deploy -c infra/stack.dev.yml ... obs-stack`).
@@ -104,7 +103,7 @@ app secrets remain managed outside Git (Docker secrets / host secret manager).
    - Clone repo to `DEPLOY_PATH` (e.g. `/opt/obs-stack`).
    - Create real env file outside repo: copy `.env.example` to `/secure/obs-stack.env`,
      fill real secrets, `chmod 600`.
-   - Ensure Docker + Compose plugin installed; deploy user can run `docker`.
+   - Ensure Docker Engine with Swarm mode is available; the deploy user can run `docker stack`.
    - Ensure the host can pull the repo ref (deploy key / read access).
 2. **GitHub**
    - Create `production` environment.

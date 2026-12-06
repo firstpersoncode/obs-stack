@@ -1,4 +1,0 @@
-services:
-  cloudbeaver:
-    environment:
-      CLOUDBEAVER_ROOT_URI: /cloudbeaver/
