@@ -1,0 +1,150 @@
+===== SNAPSHOT 2026-12-06T10:34:09Z =====
+--- nodes
+ID                            HOSTNAME     STATUS    AVAILABILITY   MANAGER STATUS   ENGINE VERSION
+iyh9uj14u7690c2zfu5wzfgbc     obs-worker   Down      Active                          29.7.2
+2epyg1w88qcwoirjvvhot2vt5 *   orbstack     Ready     Active         Leader           29.4.0
+
+--- node detail
+node=obs-worker state=down addr=127.0.0.1 eng=29.7.2 role=worker
+node=orbstack state=ready addr=192.168.139.3 eng=29.4.0 role=manager
+
+--- services
+ID             NAME                         MODE         REPLICAS   IMAGE                                     PORTS
+zjzm2jqe87mg   obs-stack_alloy              global       2/1        grafana/alloy:v1.5.1                      
+yyjn20wrrenf   obs-stack_cloudbeaver        replicated   1/1        dbeaver/cloudbeaver:24.3.0                
+2c4du088ub2l   obs-stack_grafana            replicated   1/1        grafana/grafana:11.4.0                    
+rg2ir5w89vb2   obs-stack_loki               replicated   1/1        grafana/loki:3.3.2                        
+knblzv376x7a   obs-stack_nginx              replicated   0/1        nginx:1.27-alpine                         
+tfg87q4rgi1k   obs-stack_node-exporter      global       2/1        prom/node-exporter:v1.8.2                 
+0rtikri41ba0   obs-stack_postgres           replicated   1/1        ghcr.io/0xfl4g/postgres-wal-g:16-v3.0.9   
+j75tsd668cjx   obs-stack_prometheus         replicated   1/1        prom/prometheus:v2.55.1                   
+ocfbcslkfshw   obs-stack_redash-init        replicated   0/0        redash/redash:26.9.0                      
+1rney5603jck   obs-stack_redash-scheduler   replicated   1/1        redash/redash:26.9.0                      
+ldmc4nygpfnt   obs-stack_redash-server      replicated   0/2        redash/redash:26.9.0                      
+exowes4qdtzl   obs-stack_redash-worker      replicated   2/2        redash/redash:26.9.0                      
+3lxewja6u2ks   obs-stack_redis              replicated   1/1        redis:7-alpine                            
+swcqxrqboe3i   obs-stack_redisinsight       replicated   0/1        redis/redisinsight:3.8.0                  
+qdsogzonuatr   obs-stack_wal-g-backup       replicated   1/1        ghcr.io/0xfl4g/postgres-wal-g:16-v3.0.9   
+zobq6mq9yh9v   obs-stack_wal-g-init-perms   replicated   0/1        ghcr.io/0xfl4g/postgres-wal-g:16-v3.0.9   
+
+--- service ps (errors)
+### obs-stack_alloy (2/1)
+j9dt2wkrafd2io8mi5e7li57d obs-stack_alloy.2epyg1w88qcwoirjvvhot2vt5 orbstack Running 9 minutes ago 
+na5vrlgekw7ti95xn1z32o6dq obs-stack_alloy.2epyg1w88qcwoirjvvhot2vt5 orbstack Failed 9 minutes ago "cannot stop container: obs-stack_alloy.2epyg1w88qcwoirjvvhot2vt5.na5vrlgekw7ti95xn1z32o6dq: container d6955bf6c946 PID 683706 is zombie and can not be killed. Use the --init option when creating containers to run an init inside the container that forwards signals and reaps processes"
+eyg4izbize5u8tz67s97kz2sh obs-stack_alloy.iyh9uj14u7690c2zfu5wzfgbc obs-worker Running 2 minutes ago 
+nouv45azsfssdwmtsr5ws7nuj obs-stack_alloy.iyh9uj14u7690c2zfu5wzfgbc obs-worker Shutdown 2 minutes ago 
+j7kudiugmm2z9eof7odz6u9g5 obs-stack_alloy.iyh9uj14u7690c2zfu5wzfgbc obs-worker Shutdown 9 minutes ago 
+a1dhjg1owqeqsilmx6beoq9db obs-stack_alloy.iyh9uj14u7690c2zfu5wzfgbc obs-worker Failed 16 minutes ago "cannot stop container: obs-stack_alloy.iyh9uj14u7690c2zfu5wzfgbc.a1dhjg1owqeqsilmx6beoq9db: container 184eb6c1f514 PID 44706 is zombie and can not be killed. Use the --init option when creating containers to run an init inside the container that forwards signals and reaps processes"
+k3hrjs5plvbm1a6b1emx6unaz obs-stack_alloy.iyh9uj14u7690c2zfu5wzfgbc obs-worker Shutdown 22 minutes ago 
+### obs-stack_cloudbeaver (1/1)
+wtyau3tlqspo25cnfbkz2weag obs-stack_cloudbeaver.1 orbstack Running 6 minutes ago 
+pqsxpjynoi7o2zk3a29xlieym obs-stack_cloudbeaver.1 orbstack Failed 9 minutes ago "cannot stop container: obs-stack_cloudbeaver.1.pqsxpjynoi7o2zk3a29xlieym: container 880d0a427934 PID 708581 is zombie and can not be killed. Use the --init option when creating containers to run an init inside the container that forwards signals and reaps processes"
+mgqua0nzwz85pluwhbjpxhdsg obs-stack_cloudbeaver.1 obs-worker Shutdown about an hour ago 
+d3lzcvbx3ml09473may5nktuw obs-stack_cloudbeaver.1 orbstack Failed 2 hours ago "task: non-zero exit (143): dockerexec: unhealthy container"
+### obs-stack_grafana (1/1)
+i1awaxnc6bvbjrwunhswrlczs obs-stack_grafana.1 orbstack Running 4 minutes ago 
+i1ttxyos2m1x70a67rh2nxdrf obs-stack_grafana.1 orbstack Failed 8 minutes ago "task: non-zero exit (1)"
+ih4j6q8l865oby01tpqvu1zpx obs-stack_grafana.1 orbstack Shutdown 9 minutes ago 
+rhekb4fivawykl9yftcl2mtaf obs-stack_grafana.1 orbstack Failed 2 hours ago "task: non-zero exit (2): dockerexec: unhealthy container"
+eb5kwjjn05fih1g9cmbtlbcy3 obs-stack_grafana.1 orbstack Failed 2 hours ago "task: non-zero exit (1)"
+### obs-stack_loki (1/1)
+n3b6cqtr3cf7u0yat3y7hx48y obs-stack_loki.1 orbstack Running 8 minutes ago 
+gz7c3rd8lw98kndu4rsqm427c obs-stack_loki.1 orbstack Shutdown 9 minutes ago 
+### obs-stack_nginx (0/1)
+yul3dhw4pvso0cotlf2l2igsx obs-stack_nginx.1 orbstack Starting 2 seconds ago 
+ua3jkh6j2m5q33fbp0wr99vlr obs-stack_nginx.1 orbstack Failed 11 seconds ago "task: non-zero exit (1)"
+j1ql6lqs4vlwvexn77km87zft obs-stack_nginx.1 orbstack Failed about a minute ago "task: non-zero exit (1)"
+rtr2vu6jvm1kl6yljpt2x0wcd obs-stack_nginx.1 orbstack Failed about a minute ago "task: non-zero exit (1)"
+j6tctln9a674jynvfamo9bmbj obs-stack_nginx.1 orbstack Failed about a minute ago "task: non-zero exit (1)"
+### obs-stack_node-exporter (2/1)
+i6r84qqyx4w839t5s8c5eftvj obs-stack_node-exporter.2epyg1w88qcwoirjvvhot2vt5 orbstack Running 9 minutes ago 
+v7h3ga55jbotevfaxqp3bkiry obs-stack_node-exporter.2epyg1w88qcwoirjvvhot2vt5 orbstack Shutdown 10 minutes ago 
+ch6cz1e4twptqhrw3rckjc4zp obs-stack_node-exporter.iyh9uj14u7690c2zfu5wzfgbc obs-worker Assigned 1 second ago 
+emh7fue8lxe1j7yi5kji00h48 obs-stack_node-exporter.iyh9uj14u7690c2zfu5wzfgbc obs-worker Running 7 seconds ago 
+o9hxnax26s7pjq4vo7d1d3xx9 obs-stack_node-exporter.iyh9uj14u7690c2zfu5wzfgbc obs-worker Shutdown 2 minutes ago 
+rx2s2iqq3igb5vrwvt06w8jmh obs-stack_node-exporter.iyh9uj14u7690c2zfu5wzfgbc obs-worker Shutdown 9 minutes ago 
+tpocj2oq8nsgnajn4wpss21hf obs-stack_node-exporter.iyh9uj14u7690c2zfu5wzfgbc obs-worker Shutdown 15 minutes ago 
+### obs-stack_postgres (1/1)
+wwt5h8ehy6meyktzc14y8yojb obs-stack_postgres.1 orbstack Running 8 minutes ago 
+sqjr23vtj8tjse9bsaqhwgp9h obs-stack_postgres.1 orbstack Shutdown 9 minutes ago 
+### obs-stack_prometheus (1/1)
+j31l97vhub0de8bpqf33s9p1k obs-stack_prometheus.1 orbstack Running 8 minutes ago 
+407djo92jq93kuch2nsy2j0xf obs-stack_prometheus.1 orbstack Rejected 10 minutes ago "rpc error: code = Canceled desc = rpc error: code = Canceled desc = context canceled"
+ptk2uiy3qylimi2i2b1fedip3 obs-stack_prometheus.1 orbstack Shutdown 9 minutes ago 
+### obs-stack_redash-init (0/0)
+### obs-stack_redash-scheduler (1/1)
+irjka8xpj46xu6bxoabpxl4fd obs-stack_redash-scheduler.1 obs-worker Assigned 4 seconds ago 
+ctjo93lgq888aclo3mg0zs4gn obs-stack_redash-scheduler.1 obs-worker Running 2 minutes ago 
+iq721chq7uzkhez92ekyag3w1 obs-stack_redash-scheduler.1 obs-worker Failed 2 minutes ago "cannot stop container: obs-stack_redash-scheduler.1.iq721chq7uzkhez92ekyag3w1: tried to kill container, but did not receive an exit event"
+wlpz0amyi8v7s2qa7w8uz6w4b obs-stack_redash-scheduler.1 obs-worker Failed 9 minutes ago "cannot stop container: obs-stack_redash-scheduler.1.wlpz0amyi8v7s2qa7w8uz6w4b: container f20f143fa9d4 PID 46586 is zombie and can not be killed. Use the --init option when creating containers to run an init inside the container that forwards signals and reaps processes"
+9m64ducu1zco3vdjst18rz06s obs-stack_redash-scheduler.1 obs-worker Failed 16 minutes ago "cannot stop container: obs-stack_redash-scheduler.1.9m64ducu1zco3vdjst18rz06s: container 4e9818d7e85e PID 44750 is zombie and can not be killed. Use the --init option when creating containers to run an init inside the container that forwards signals and reaps processes"
+### obs-stack_redash-server (0/2)
+4rzgq47xffblslk11ofab2r2l obs-stack_redash-server.1 obs-worker Assigned 5 seconds ago 
+o25yhp51xh9ptc7rsi92ajp6g obs-stack_redash-server.1 obs-worker Starting 2 minutes ago 
+b6k6pzt3hsm6rp2b9etzka641 obs-stack_redash-server.1 obs-worker Failed 3 minutes ago "unhealthy container shutdown failed: cannot stop container: obs-stack_redash-server.1.b6k6pzt3hsm6rp2b9etzka641: tried to kill container, but did not receive an exit event"
+ngvg91nyahdpq2s0uz5ghnrm5 obs-stack_redash-server.1 obs-worker Shutdown 17 minutes ago 
+wtu783m43fa5ci2tvt4czjz1i obs-stack_redash-server.1 obs-worker Failed 27 minutes ago "unhealthy container shutdown failed: cannot stop container: obs-stack_redash-server.1.wtu783m43fa5ci2tvt4czjz1i: tried to kill container, but did not receive an exit event"
+at0mo07u4mzqllslhdhwqyd6t obs-stack_redash-server.2 obs-worker Assigned 5 seconds ago 
+lrtsbtpi4deobvvq4zs4zhpwl obs-stack_redash-server.2 obs-worker Starting 2 minutes ago 
+78jkpxg2ijbfem2w1zjxc3q84 obs-stack_redash-server.2 obs-worker Failed 2 minutes ago "cannot stop container: obs-stack_redash-server.2.78jkpxg2ijbfem2w1zjxc3q84: tried to kill container, but did not receive an exit event"
+uu4rvy6sauo9ufuwd6dga4xdi obs-stack_redash-server.2 obs-worker Failed 9 minutes ago "cannot stop container: obs-stack_redash-server.2.uu4rvy6sauo9ufuwd6dga4xdi: tried to kill container, but did not receive an exit event"
+zbg0vvkaz9dkat7ehoxl40ykk obs-stack_redash-server.2 obs-worker Failed 27 minutes ago "unhealthy container shutdown failed: cannot stop container: obs-stack_redash-server.2.zbg0vvkaz9dkat7ehoxl40ykk: tried to kill container, but did not receive an exit event"
+### obs-stack_redash-worker (2/2)
+xmf4q0cy2si45rhpg0d7v33oo obs-stack_redash-worker.1 obs-worker Assigned 5 seconds ago 
+i64lpcy4xt7fpcagiomnoy4m6 obs-stack_redash-worker.1 obs-worker Running 2 minutes ago 
+vuka476bwxaoh2kb5vx7zl88k obs-stack_redash-worker.1 obs-worker Failed 2 minutes ago "cannot stop container: obs-stack_redash-worker.1.vuka476bwxaoh2kb5vx7zl88k: tried to kill container, but did not receive an exit event"
+ocacw4umjg3y9jx7pux5vwiay obs-stack_redash-worker.1 obs-worker Failed 9 minutes ago "cannot stop container: obs-stack_redash-worker.1.ocacw4umjg3y9jx7pux5vwiay: tried to kill container, but did not receive an exit event"
+q7hu0775phxscnwb469xv4w5v obs-stack_redash-worker.1 obs-worker Shutdown 32 minutes ago 
+glqcve00ba82qqh1qrrpeotra obs-stack_redash-worker.2 obs-worker Assigned 5 seconds ago 
+nd7csvte63er6pomua8awxg8c obs-stack_redash-worker.2 obs-worker Running 2 minutes ago 
+bfrppzan1nf69km705h05nk6r obs-stack_redash-worker.2 obs-worker Failed 2 minutes ago "cannot stop container: obs-stack_redash-worker.2.bfrppzan1nf69km705h05nk6r: tried to kill container, but did not receive an exit event"
+bqqnojbq0xb4zvg5xxhv7yg5o obs-stack_redash-worker.2 obs-worker Failed 9 minutes ago "cannot stop container: obs-stack_redash-worker.2.bqqnojbq0xb4zvg5xxhv7yg5o: tried to kill container, but did not receive an exit event"
+3dj01afso0pgoc2dj93s4cb0e obs-stack_redash-worker.2 obs-worker Shutdown 22 minutes ago 
+### obs-stack_redis (1/1)
+q35yfyq81xp6vbd47xu0jhucv obs-stack_redis.1 orbstack Running 9 minutes ago 
+r9qte716pee6ir8yb0okx11vv obs-stack_redis.1 orbstack Shutdown 10 minutes ago 
+### obs-stack_redisinsight (0/1)
+wcos55xo34v9f6xpus12eb4te obs-stack_redisinsight.1 obs-worker Complete about an hour ago 
+j3jaay5cuw0v8xhg7nsk0pzxf obs-stack_redisinsight.1 obs-worker Failed about an hour ago "task: non-zero exit (137): dockerexec: unhealthy container"
+vp9nuh7sjbmpo8acwcwdlfzn6 obs-stack_redisinsight.1 obs-worker Failed about an hour ago "task: non-zero exit (137): dockerexec: unhealthy container"
+ss1scyqivwx6d1f6hegtie60h obs-stack_redisinsight.1 obs-worker Failed 2 hours ago "task: non-zero exit (137): dockerexec: unhealthy container"
+lgsdcrib6idcfu5oy0thu40gk obs-stack_redisinsight.1 obs-worker Failed 2 hours ago "task: non-zero exit (137): dockerexec: unhealthy container"
+### obs-stack_wal-g-backup (1/1)
+uhqlrx8otvsvipu7iaswhsz66 obs-stack_wal-g-backup.1 orbstack Running 9 minutes ago 
+ndkjkneetngu2c0dpjwev2f95 obs-stack_wal-g-backup.1 orbstack Shutdown 9 minutes ago 
+### obs-stack_wal-g-init-perms (0/1)
+vsqx48h5e8fp48jcdsj81ikf9 obs-stack_wal-g-init-perms.1 orbstack Complete 2 hours ago 
+
+--- stack ps latest failures
+na5vrlgekw7ti95xn1z32o6dq obs-stack_alloy.2epyg1w88qcwoirjvvhot2vt5 orbstack Failed 9 minutes ago "cannot stop container: obs-stack_alloy.2epyg1w88qcwoirjvvhot2vt5.na5vrlgekw7ti95xn1z32o6dq: container d6955bf6c946 PID 683706 is zombie and can not be killed. Use the --init option when creating containers to run an init inside the container that forwards signals and reaps processes"
+pqsxpjynoi7o2zk3a29xlieym obs-stack_cloudbeaver.1 orbstack Failed 10 minutes ago "cannot stop container: obs-stack_cloudbeaver.1.pqsxpjynoi7o2zk3a29xlieym: container 880d0a427934 PID 708581 is zombie and can not be killed. Use the --init option when creating containers to run an init inside the container that forwards signals and reaps processes"
+d3lzcvbx3ml09473may5nktuw obs-stack_cloudbeaver.1 orbstack Failed 2 hours ago "task: non-zero exit (143): dockerexec: unhealthy container"
+i1ttxyos2m1x70a67rh2nxdrf obs-stack_grafana.1 orbstack Failed 8 minutes ago "task: non-zero exit (1)"
+rhekb4fivawykl9yftcl2mtaf obs-stack_grafana.1 orbstack Failed 2 hours ago "task: non-zero exit (2): dockerexec: unhealthy container"
+eb5kwjjn05fih1g9cmbtlbcy3 obs-stack_grafana.1 orbstack Failed 2 hours ago "task: non-zero exit (1)"
+yul3dhw4pvso0cotlf2l2igsx obs-stack_nginx.1 orbstack Starting 8 seconds ago 
+ua3jkh6j2m5q33fbp0wr99vlr obs-stack_nginx.1 orbstack Failed 17 seconds ago "task: non-zero exit (1)"
+j1ql6lqs4vlwvexn77km87zft obs-stack_nginx.1 orbstack Failed about a minute ago "task: non-zero exit (1)"
+rtr2vu6jvm1kl6yljpt2x0wcd obs-stack_nginx.1 orbstack Failed about a minute ago "task: non-zero exit (1)"
+j6tctln9a674jynvfamo9bmbj obs-stack_nginx.1 orbstack Failed about a minute ago "task: non-zero exit (1)"
+407djo92jq93kuch2nsy2j0xf obs-stack_prometheus.1 orbstack Rejected 10 minutes ago "rpc error: code = Canceled desc = rpc error: code = Canceled desc = context canceled"
+iq721chq7uzkhez92ekyag3w1 obs-stack_redash-scheduler.1 obs-worker Failed 2 minutes ago "cannot stop container: obs-stack_redash-scheduler.1.iq721chq7uzkhez92ekyag3w1: tried to kill container, but did not receive an exit event"
+wlpz0amyi8v7s2qa7w8uz6w4b obs-stack_redash-scheduler.1 obs-worker Failed 9 minutes ago "cannot stop container: obs-stack_redash-scheduler.1.wlpz0amyi8v7s2qa7w8uz6w4b: container f20f143fa9d4 PID 46586 is zombie and can not be killed. Use the --init option when creating containers to run an init inside the container that forwards signals and reaps processes"
+9m64ducu1zco3vdjst18rz06s obs-stack_redash-scheduler.1 obs-worker Failed 16 minutes ago "cannot stop container: obs-stack_redash-scheduler.1.9m64ducu1zco3vdjst18rz06s: container 4e9818d7e85e PID 44750 is zombie and can not be killed. Use the --init option when creating containers to run an init inside the container that forwards signals and reaps processes"
+o25yhp51xh9ptc7rsi92ajp6g obs-stack_redash-server.1 obs-worker Starting 2 minutes ago 
+b6k6pzt3hsm6rp2b9etzka641 obs-stack_redash-server.1 obs-worker Failed 3 minutes ago "unhealthy container shutdown failed: cannot stop container: obs-stack_redash-server.1.b6k6pzt3hsm6rp2b9etzka641: tried to kill container, but did not receive an exit event"
+wtu783m43fa5ci2tvt4czjz1i obs-stack_redash-server.1 obs-worker Failed 27 minutes ago "unhealthy container shutdown failed: cannot stop container: obs-stack_redash-server.1.wtu783m43fa5ci2tvt4czjz1i: tried to kill container, but did not receive an exit event"
+lrtsbtpi4deobvvq4zs4zhpwl obs-stack_redash-server.2 obs-worker Starting 2 minutes ago 
+78jkpxg2ijbfem2w1zjxc3q84 obs-stack_redash-server.2 obs-worker Failed 2 minutes ago "cannot stop container: obs-stack_redash-server.2.78jkpxg2ijbfem2w1zjxc3q84: tried to kill container, but did not receive an exit event"
+uu4rvy6sauo9ufuwd6dga4xdi obs-stack_redash-server.2 obs-worker Failed 9 minutes ago "cannot stop container: obs-stack_redash-server.2.uu4rvy6sauo9ufuwd6dga4xdi: tried to kill container, but did not receive an exit event"
+zbg0vvkaz9dkat7ehoxl40ykk obs-stack_redash-server.2 obs-worker Failed 27 minutes ago "unhealthy container shutdown failed: cannot stop container: obs-stack_redash-server.2.zbg0vvkaz9dkat7ehoxl40ykk: tried to kill container, but did not receive an exit event"
+vuka476bwxaoh2kb5vx7zl88k obs-stack_redash-worker.1 obs-worker Failed 2 minutes ago "cannot stop container: obs-stack_redash-worker.1.vuka476bwxaoh2kb5vx7zl88k: tried to kill container, but did not receive an exit event"
+ocacw4umjg3y9jx7pux5vwiay obs-stack_redash-worker.1 obs-worker Failed 9 minutes ago "cannot stop container: obs-stack_redash-worker.1.ocacw4umjg3y9jx7pux5vwiay: tried to kill container, but did not receive an exit event"
+bfrppzan1nf69km705h05nk6r obs-stack_redash-worker.2 obs-worker Failed 2 minutes ago "cannot stop container: obs-stack_redash-worker.2.bfrppzan1nf69km705h05nk6r: tried to kill container, but did not receive an exit event"
+bqqnojbq0xb4zvg5xxhv7yg5o obs-stack_redash-worker.2 obs-worker Failed 9 minutes ago "cannot stop container: obs-stack_redash-worker.2.bqqnojbq0xb4zvg5xxhv7yg5o: tried to kill container, but did not receive an exit event"
+j3jaay5cuw0v8xhg7nsk0pzxf obs-stack_redisinsight.1 obs-worker Failed about an hour ago "task: non-zero exit (137): dockerexec: unhealthy container"
+vp9nuh7sjbmpo8acwcwdlfzn6 obs-stack_redisinsight.1 obs-worker Failed about an hour ago "task: non-zero exit (137): dockerexec: unhealthy container"
+ss1scyqivwx6d1f6hegtie60h obs-stack_redisinsight.1 obs-worker Failed 2 hours ago "task: non-zero exit (137): dockerexec: unhealthy container"
+lgsdcrib6idcfu5oy0thu40gk obs-stack_redisinsight.1 obs-worker Failed 2 hours ago "task: non-zero exit (137): dockerexec: unhealthy container"
+
+--- port listeners

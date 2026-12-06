@@ -21,7 +21,25 @@ endif
 
 STACK_NAME ?= obs-stack
 
-.PHONY: help up down ps logs config init bootstrap
+LAB_STACK ?= obs-lab
+LAB_ENV ?= dev
+LAB_WORKER ?= obs-worker
+LAB_BACKEND ?= auto
+LAB_MANAGER ?= local
+DOCKER_VERSION ?= 29.4.0
+LAB_ENV_FILE ?= .lab/$(LAB_STACK).env
+LAB_HEALTH_TIMEOUT ?= 300
+LAB_REUSE_ENV ?= 1
+LAB_FRESH_ENV ?= 0
+LAB_ALLOW_DOCKER_SKEW ?= 0
+LAB_ALLOW_LOW_MEMORY ?= 0
+LAB_SKIP_PREFLIGHT ?= 0
+LAB_HTTP_PORT ?= 8080
+LAB_CLEAN_VOLUMES ?= 1
+LAB_KEEP_VOLUMES ?= 0
+
+.PHONY: help up down ps logs config init bootstrap \
+	lab-up lab-down lab-preflight lab-pin lab-status lab-bootstrap lab-logs lab-fresh-env
 
 help:
 	@echo "obs-stack entrypoint (Docker Swarm)"
@@ -104,3 +122,42 @@ bootstrap: _check-env
 	  -e REDASH_COOKIE_SECRET="$${REDASH_COOKIE_SECRET:-change_me}" \
 	  redash/redash:26.9.0 create_db || true
 	@echo "==> Bootstrap done (errors above are expected if DB already initialized)."
+
+# ---------------------------------------------------------------- E1 lab harness
+# These targets orchestrate the canonical stack with a separate lab stack name,
+# generated env, preflight, and teardown. They do not change stack semantics and
+# do not implement E2's bootstrap/nginx fixes.
+lab-up:
+	@LAB_STACK=$(LAB_STACK) LAB_ENV=$(LAB_ENV) LAB_WORKER=$(LAB_WORKER) LAB_BACKEND=$(LAB_BACKEND) \
+		LAB_MANAGER=$(LAB_MANAGER) DOCKER_VERSION=$(DOCKER_VERSION) LAB_ENV_FILE=$(LAB_ENV_FILE) \
+		LAB_HEALTH_TIMEOUT=$(LAB_HEALTH_TIMEOUT) LAB_REUSE_ENV=$(LAB_REUSE_ENV) LAB_FRESH_ENV=$(LAB_FRESH_ENV) \
+		LAB_HTTP_PORT=$(LAB_HTTP_PORT) LAB_ALLOW_DOCKER_SKEW=$(LAB_ALLOW_DOCKER_SKEW) LAB_ALLOW_LOW_MEMORY=$(LAB_ALLOW_LOW_MEMORY) \
+		LAB_SKIP_PREFLIGHT=$(LAB_SKIP_PREFLIGHT) infra/lab/up.sh
+
+lab-down:
+	@LAB_STACK=$(LAB_STACK) LAB_ENV_FILE=$(LAB_ENV_FILE) LAB_CLEAN_VOLUMES=$(LAB_CLEAN_VOLUMES) \
+		LAB_KEEP_VOLUMES=$(LAB_KEEP_VOLUMES) LAB_KEEP_ENV=${LAB_KEEP_ENV:-0} infra/lab/down.sh
+
+lab-preflight:
+	@mkdir -p .lab; if [ ! -f "$(LAB_ENV_FILE)" ]; then LAB_REUSE_ENV=0 infra/lab/genenv.sh; fi
+	@LAB_STACK=$(LAB_STACK) LAB_ENV=$(LAB_ENV) LAB_WORKER=$(LAB_WORKER) LAB_BACKEND=$(LAB_BACKEND) \
+		LAB_MANAGER=$(LAB_MANAGER) DOCKER_VERSION=$(DOCKER_VERSION) LAB_ENV_FILE=$(LAB_ENV_FILE) \
+		LAB_HTTP_PORT=$(LAB_HTTP_PORT) LAB_ALLOW_DOCKER_SKEW=$(LAB_ALLOW_DOCKER_SKEW) \
+		LAB_ALLOW_LOW_MEMORY=$(LAB_ALLOW_LOW_MEMORY) \
+		infra/lab/preflight.sh
+
+lab-pin:
+	@DOCKER_VERSION=$(DOCKER_VERSION) infra/lab/pin-docker.sh
+
+lab-status:
+	@LAB_STACK=$(LAB_STACK) LAB_ENV_FILE=$(LAB_ENV_FILE) LAB_HEALTH_URL=$(LAB_HEALTH_URL) LAB_HTTP_PORT=$(LAB_HTTP_PORT) infra/lab/status.sh
+
+lab-bootstrap:
+	@STACK_NAME=$(LAB_STACK) make bootstrap ENV=$(LAB_ENV) ENV_FILE=$(LAB_ENV_FILE)
+
+lab-logs:
+	@docker service logs -f --tail=100 $(LAB_STACK)_$(SERVICE)
+
+lab-fresh-env:
+	@rm -f $(LAB_ENV_FILE)
+	@echo "removed $(LAB_ENV_FILE); the next 'make lab-up' generates synthetic secrets"

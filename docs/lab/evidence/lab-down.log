@@ -1,0 +1,13 @@
+[1;34m[lab][0m tearing down lab stack: obs-lab
+[1;33m[warn][0m stack 'obs-lab' is not present; cleaning leftovers only
+[1;34m[lab][0m removing lab-owned volumes (safe: created by this lab, prefix obs-lab_):
+  obs-lab_alloy_data
+  obs-lab_grafana_data
+  obs-lab_loki_data
+  obs-lab_postgres_data
+  obs-lab_prometheus_data
+  obs-lab_redis_data
+  obs-lab_walg_backups
+[1;32m[ ok ][0m lab teardown complete: stack/network/containers removed
+[1;32m[ ok ][0m pre-existing project stacks/volumes (e.g. obs-stack_*) were not inspected for deletion or removed
+Downgrade/cleanup note: if you later reuse the same lab name with preserved volumes, run with LAB_REUSE_ENV=1 so the Redash/Postgres passwords still match.
