@@ -28,10 +28,20 @@ if [[ -n "$LEFTOVER_CONTAINERS" ]]; then
   docker rm -f $LEFTOVER_CONTAINERS >/dev/null 2>&1 || true
 fi
 
+# Swarm leaves dead task containers on worker nodes after a stack rm. They can
+# hold the overlay network open, so clean the worker before removing it.
+lab_cleanup_node_containers worker
+
 NET="$(lab_stack_network || true)"
 if [[ -n "$NET" ]]; then
   log "removing leftover lab network: $NET"
-  docker network rm "$NET" >/dev/null 2>&1 || true
+  if ! docker network rm "$NET" >/tmp/obs-lab-netrm.$$ 2>&1; then
+    warn "could not remove lab network $NET:"
+    cat /tmp/obs-lab-netrm.$$ >&2 || true
+    rm -f /tmp/obs-lab-netrm.$$
+  else
+    rm -f /tmp/obs-lab-netrm.$$
+  fi
 fi
 
 if [[ "$LAB_KEEP_VOLUMES" == "1" ]]; then
@@ -58,8 +68,12 @@ fi
 
 LEFTOVER_CONTAINERS="$(lab_stack_containers || true)"
 LEFTOVER_NETWORKS="$(docker network ls --format '{{.Name}}' 2>/dev/null | grep -E "^${LAB_STACK}_" || true)"
-if [[ -n "$LEFTOVER_CONTAINERS$LEFTOVER_NETWORKS" ]]; then
-  fail "lab leftovers remain: containers=[$LEFTOVER_CONTAINERS] networks=[$LEFTOVER_NETWORKS]"
+WORKER_LEFTOVERS=""
+if [[ "$(lab_backend)" != none ]]; then
+  WORKER_LEFTOVERS="$(lab_node_exec worker "docker ps -aq --filter label=com.docker.stack.namespace=$LAB_STACK" 2>/dev/null || true)"
+fi
+if [[ -n "$LEFTOVER_CONTAINERS$LEFTOVER_NETWORKS$WORKER_LEFTOVERS" ]]; then
+  fail "lab leftovers remain: manager_containers=[$LEFTOVER_CONTAINERS] networks=[$LEFTOVER_NETWORKS] worker_containers=[$WORKER_LEFTOVERS]"
 fi
 
 ok "lab teardown complete: stack/network/containers removed"

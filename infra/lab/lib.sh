@@ -176,6 +176,27 @@ lab_stack_exists() { docker stack ls --format '{{.Name}}' | grep -qx "$LAB_STACK
 lab_stack_containers() { docker ps -aq --filter "label=com.docker.stack.namespace=$LAB_STACK" 2>/dev/null || true; }
 lab_stack_network() { docker network ls --format '{{.Name}}' | grep -qx "${LAB_STACK}_obs" && echo "${LAB_STACK}_obs" || true; }
 
+# Remove leftover containers for this lab stack on a node. Swarm normally
+# removes them with the stack, but dead tasks can survive `docker stack rm`
+# and hold the lab overlay network open. Only containers labeled with this
+# lab's stack namespace are ever touched.
+lab_cleanup_node_containers() {
+  local node="$1" ids
+  [[ "$node" == worker && "$(lab_backend)" == none ]] && return 0
+  ids="$(lab_node_exec "$node" "docker ps -aq --filter label=com.docker.stack.namespace=$LAB_STACK" 2>/dev/null | tr '\n' ' ' || true)"
+  ids="${ids# }"; ids="${ids% }"
+  [[ -z "$ids" ]] && return 0
+  log "removing leftover lab containers on $node: $(printf '%s' "$ids" | tr '\n' ' ')"
+  # shellcheck disable=SC2086
+  if ! lab_node_exec "$node" "docker rm -f $ids" >/tmp/obs-lab-cleanup.$$ 2>&1; then
+    warn "could not remove all leftover lab containers on $node:"
+    cat /tmp/obs-lab-cleanup.$$ >&2 || true
+    rm -f /tmp/obs-lab-cleanup.$$
+  else
+    rm -f /tmp/obs-lab-cleanup.$$
+  fi
+}
+
 # Print a compact, copy-pasteable summary of the lab.
 lab_print_summary() {
   local health_url="${1:-}"

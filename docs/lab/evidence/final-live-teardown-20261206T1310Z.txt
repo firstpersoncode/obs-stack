@@ -1,0 +1,202 @@
+E1 final live + teardown evidence
+=================================
+Captured: 2026-12-06T13:05:52Z (live pre-teardown), 2026-12-06T13:10Z (post-cleanup)
+Workspace: /Users/nassermaronie/Projects/obs-stack
+Branch: feat/e1-multi-node-lab @ 49c9276
+Stack under test: obs-stack (canonical project stack; the E1 harness default is obs-lab)
+
+1. LIVE PRE-TEARDOWN STATE
+--------------------------
+Nodes:
+ID                            HOSTNAME     STATUS    AVAILABILITY   MANAGER STATUS   ENGINE VERSION
+nl4n8246bmuhriapvgi9silvs     obs-worker   Ready     Active                          29.7.2
+2epyg1w88qcwoirjvvhot2vt5 *   orbstack     Ready     Active         Leader           29.4.0
+
+Services (replicas/mode):
+obs-stack_alloy 2/2 global
+obs-stack_cloudbeaver 1/1 replicated
+obs-stack_grafana 0/1 replicated
+obs-stack_loki 1/1 replicated
+obs-stack_nginx 0/1 replicated
+obs-stack_node-exporter 2/2 global
+obs-stack_postgres 1/1 replicated
+obs-stack_prometheus 1/1 replicated
+obs-stack_redash-init 0/0 replicated
+obs-stack_redash-scheduler 1/1 replicated
+obs-stack_redash-server 0/2 replicated
+obs-stack_redash-worker 2/2 replicated
+obs-stack_redis 1/1 replicated
+obs-stack_redisinsight 0/1 replicated
+obs-stack_wal-g-backup 1/1 replicated
+obs-stack_wal-g-init-perms 0/1 replicated
+
+Running task placement:
+obs-stack_alloy.2epyg1w88qcwoirjvvhot2vt5 | orbstack | Running 11 minutes ago
+obs-stack_alloy.nl4n8246bmuhriapvgi9silvs | obs-worker | Running about a minute ago
+obs-stack_cloudbeaver.1 | orbstack | Running 8 minutes ago
+obs-stack_loki.1 | orbstack | Running 10 minutes ago
+obs-stack_node-exporter.2epyg1w88qcwoirjvvhot2vt5 | orbstack | Running 11 minutes ago
+obs-stack_node-exporter.nl4n8246bmuhriapvgi9silvs | obs-worker | Running about a minute ago
+obs-stack_postgres.1 | orbstack | Running 10 minutes ago
+obs-stack_prometheus.1 | orbstack | Running 11 minutes ago
+obs-stack_redash-scheduler.1 | obs-worker | Running about a minute ago
+obs-stack_redash-worker.1 | obs-worker | Running about a minute ago
+obs-stack_redash-worker.2 | obs-worker | Running about a minute ago
+obs-stack_redis.1 | orbstack | Running 11 minutes ago
+obs-stack_wal-g-backup.1 | orbstack | Running 11 minutes ago
+
+Failing task errors:
+[nginx]
+obs-stack_nginx.1 | orbstack | Starting 39 seconds ago |
+obs-stack_nginx.1 | orbstack | Failed about a minute ago | "task: non-zero exit (1)"
+obs-stack_nginx.1 | orbstack | Failed about a minute ago | "task: non-zero exit (1)"
+obs-stack_nginx.1 | orbstack | Failed 2 minutes ago | "task: non-zero exit (1)"
+obs-stack_nginx.1 | orbstack | Failed 2 minutes ago | "task: non-zero exit (1)"
+[redash-server]
+obs-stack_redash-server.1 |  | Pending less than a second ago | "no suitable node (1 node not available for new tasks; scheduling constraints not satisfied on 1 node)"
+obs-stack_redash-server.1 | obs-worker | Starting about a minute ago |
+obs-stack_redash-server.1 | obs-worker | Shutdown about a minute ago |
+obs-stack_redash-server.1 | obs-worker | Shutdown 6 minutes ago |
+obs-stack_redash-server.1 | obs-worker | Shutdown 9 minutes ago |
+obs-stack_redash-server.2 |  | Pending 1 second ago | "no suitable node (1 node not available for new tasks; scheduling constraints not satisfied on 1 node)"
+[redisinsight]
+obs-stack_redisinsight.1 | orbstack | Starting 2 minutes ago |
+obs-stack_redisinsight.1 | obs-worker | Shutdown about a minute ago |
+obs-stack_redisinsight.1 | orbstack | Failed 3 minutes ago | "task: non-zero exit (137): dockerexec: unhealthy container"
+obs-stack_redisinsight.1 | obs-worker | Failed 14 minutes ago | "cannot stop container: obs-stack_redisinsight.1.k5ajqqvnu3whqmzkv5wd90ytb: container 5ae14a3d51a8 PID 86711 is zombie and can not be killed. Use the --init option when creating containers to run an init inside the container that forwards signals and reaps processes"
+obs-stack_redisinsight.1 | obs-worker | Failed 20 minutes ago | "task: non-zero exit (137): dockerexec: unhealthy container"
+[grafana]
+obs-stack_grafana.1 | orbstack | Complete 22 minutes ago |
+obs-stack_grafana.1 | orbstack | Failed 26 minutes ago | "task: non-zero exit (2): dockerexec: unhealthy container"
+obs-stack_grafana.1 | orbstack | Failed 29 minutes ago | "task: non-zero exit (1)"
+[cloudbeaver]
+obs-stack_cloudbeaver.1 | orbstack | Running 8 minutes ago |
+obs-stack_cloudbeaver.1 | orbstack | Shutdown 11 minutes ago |
+[redash-init]
+(no task history shown)
+[wal-g-init-perms]
+obs-stack_wal-g-init-perms.1 | orbstack | Complete 28 minutes ago |
+
+nginx latest error (repeated every task):
+obs-stack_nginx.1.lwwcg2hs1xea@orbstack    | nginx: [emerg] host not found in upstream "grafana:3000" in /etc/nginx/nginx.conf:15
+obs-stack_nginx.1.7l53gqsc46bl@orbstack    | 2026/12/06 13:04:39 [emerg] 1#1: host not found in upstream "grafana:3000" in /etc/nginx/nginx.conf:15
+obs-stack_nginx.1.7l53gqsc46bl@orbstack    | nginx: [emerg] host not found in upstream "grafana:3000" in /etc/nginx/nginx.conf:15
+obs-stack_nginx.1.6b4gl18ni2kv@orbstack    | 2026/12/06 13:04:17 [emerg] 1#1: host not found in upstream "grafana:3000" in /etc/nginx/nginx.conf:15
+obs-stack_nginx.1.6b4gl18ni2kv@orbstack    | nginx: [emerg] host not found in upstream "grafana:3000" in /etc/nginx/nginx.conf:15
+
+redash-server latest (gunicorn starts, runs ~2 min, then SIGTERM and does not exit):
+obs-stack_redash-server.1.5hq69vopc1wj@obs-worker    | [2026-12-06 12:57:15 +0000] [7] [INFO] Booting worker with pid: 7
+obs-stack_redash-server.1.5hq69vopc1wj@obs-worker    | [2026-12-06 12:57:16 +0000] [8] [INFO] Booting worker with pid: 8
+obs-stack_redash-server.1.5hq69vopc1wj@obs-worker    | [2026-12-06 12:57:16 +0000] [9] [INFO] Booting worker with pid: 9
+obs-stack_redash-server.1.5hq69vopc1wj@obs-worker    | [2026-12-06 12:59:35 +0000] [1] [INFO] Handling signal: term
+obs-stack_redash-server.1.sf85edljclsx@obs-worker    | [2026-12-06 12:55:06 +0000] [1] [INFO] Starting gunicorn 22.0.0
+obs-stack_redash-server.1.sf85edljclsx@obs-worker    | [2026-12-06 12:55:06 +0000] [1] [INFO] Listening at: http://[::]:5000 (1)
+obs-stack_redash-server.1.sf85edljclsx@obs-worker    | [2026-12-06 12:55:06 +0000] [1] [INFO] Using worker: sync
+obs-stack_redash-server.1.sf85edljclsx@obs-worker    | [2026-12-06 12:55:06 +0000] [6] [INFO] Booting worker with pid: 6
+obs-stack_redash-server.1.sf85edljclsx@obs-worker    | [2026-12-06 12:55:06 +0000] [7] [INFO] Booting worker with pid: 7
+obs-stack_redash-server.1.sf85edljclsx@obs-worker    | [2026-12-06 12:55:06 +0000] [8] [INFO] Booting worker with pid: 8
+obs-stack_redash-server.1.sf85edljclsx@obs-worker    | [2026-12-06 12:55:06 +0000] [9] [INFO] Booting worker with pid: 9
+obs-stack_redash-server.1.sf85edljclsx@obs-worker    | [2026-12-06 12:56:56 +0000] [1] [INFO] Handling signal: term
+obs-stack_redash-server.1.3qftvdxlia2o@obs-worker    | [2026-12-06 12:59:49 +0000] [1] [INFO] Starting gunicorn 22.0.0
+obs-stack_redash-server.1.3qftvdxlia2o@obs-worker    | [2026-12-06 12:59:49 +0000] [1] [INFO] Listening at: http://[::]:5000 (1)
+obs-stack_redash-server.1.3qftvdxlia2o@obs-worker    | [2026-12-06 12:59:49 +0000] [1] [INFO] Using worker: sync
+obs-stack_redash-server.1.3qftvdxlia2o@obs-worker    | [2026-12-06 12:59:49 +0000] [6] [INFO] Booting worker with pid: 6
+obs-stack_redash-server.1.3qftvdxlia2o@obs-worker    | [2026-12-06 12:59:49 +0000] [7] [INFO] Booting worker with pid: 7
+obs-stack_redash-server.1.3qftvdxlia2o@obs-worker    | [2026-12-06 12:59:49 +0000] [8] [INFO] Booting worker with pid: 8
+obs-stack_redash-server.1.3qftvdxlia2o@obs-worker    | [2026-12-06 12:59:49 +0000] [9] [INFO] Booting worker with pid: 9
+obs-stack_redash-server.1.3qftvdxlia2o@obs-worker    | [2026-12-06 13:04:13 +0000] [1] [INFO] Handling signal: term
+
+Grafana latest error (from the failed task):
+obs-stack_grafana.1.hvwjzqub2gzq@orbstack    | Error: ✗ dial tcp: lookup postgres on 127.0.0.11:53: no such host
+
+Endpoint codes while nginx was crash-looping:
+/health        000
+/redash/       000
+/grafana/      000
+/prometheus/   000
+
+Other evidence:
+- Redash metadata DB: `docker exec <postgres> psql -U redash -d redash -tAc 'select count(*) from alembic_version'` -> 1.
+  So this live project stack was manually bootstrapped; the lab harness's clean-DB path still leaves 0 rows (E2: Makefile bootstrap hardcodes the URL and swallows errors).
+- Docker: manager 29.4.0, worker 29.7.2, pinned 29.4.0.
+- Worker memory: 3976 MB total, ~798 MB available while the stack was live (preflight minimum 6144 MB).
+- Clean preflight before the live run: FAILED with exactly two errors:
+  * Docker version mismatch: manager=29.4.0 worker=29.7.2, pinned=29.4.0
+  * worker available memory: 798MB (< 6144MB)
+  and 2 warnings (manager node record Status.Addr=127.0.0.1 stale display; manager->worker 2377/tcp closed, normal for many worker configs).
+
+2. POST-CLEANUP OUTPUT (exact)
+------------------------------
+$ docker ps -a
+CONTAINER ID   IMAGE     COMMAND   CREATED   STATUS    PORTS     NAMES
+
+$ docker stack ls
+NAME      SERVICES
+
+$ docker network ls
+NETWORK ID     NAME              DRIVER    SCOPE
+0a16a07c2a7b   bridge            bridge    local
+6bab938f1ed4   docker_gwbridge   bridge    local
+c29b216f67e7   host              host      local
+pshbewxa24gh   ingress           overlay   swarm
+118e91a3c336   none              null      local
+ns5pz06n6qq4   obs-stack_obs     overlay   swarm
+
+$ docker volume ls
+DRIVER    VOLUME NAME
+local     hermes-observability_alloy_data
+local     hermes-observability_dev_postgres_data
+local     hermes-observability_grafana_data
+local     hermes-observability_loki_data
+local     hermes-observability_prometheus_data
+local     hermes-observability_redash_postgres_data
+local     hermes-observability_redash_redis_data
+local     obs-stack_alloy_data
+local     obs-stack_cloudbeaver_data
+local     obs-stack_grafana_data
+local     obs-stack_loki_data
+local     obs-stack_postgres_data
+local     obs-stack_prometheus_data
+local     obs-stack_redis_data
+local     obs-stack_redisinsight_data
+local     obs-stack_walg_backups
+local     sysd_pg_primary_data
+local     sysd_redis_data
+local     walgrestore_pgdata
+local     walgtest_backups
+local     walgtest_pgdata
+local     walgtest_redash_postgres_data
+local     walgtest_restore_data
+local     walgtest_walg_backups
+
+Worker check (orbctl run -m obs-worker):
+  obs-stack containers: (none)
+  obs-stack networks: (none)
+
+3. CLEANUP RESULT / BLOCKER
+--------------------------
+- Stack obs-stack: removed (docker stack rm); 0 stacks, 0 obs-stack containers on either node.
+- obs-test_* orphaned lab volumes (9, labelled com.docker.stack.namespace=obs-test, created 2026-12-05, 0 container users): removed via
+  `LAB_STACK=obs-test LAB_CLEAN_VOLUMES=1 make lab-down`; 0 obs-test volumes remain.
+- obs-stack_* project volumes: preserved intentionally (9 volumes). These are the project's persistent data volumes, not lab-only.
+- BLOCKER: one stale overlay network remains:
+  `docker network rm obs-stack_obs`
+  -> Error response from daemon: network ns5pz06n6qq42tzsdx0rzeb6w not found
+  `docker network ls` still lists `ns5pz06n6qq4 obs-stack_obs overlay swarm`.
+  The network has no containers (only Swarm's synthetic lb-obs-stack_obs endpoint) and is empty, but the daemon cannot resolve/removal it by ID.
+  This is a Docker/OrbStack overlay-network removal inconsistency after the stack rm, not a remaining stack/container.
+- `make lab-down` now reports the network removal error explicitly (infra/lab/down.sh) and still exits non-zero because the network is listed as a leftover.
+
+4. E2 HANDOFF (durable fixes, NOT made in E1)
+---------------------------------------------
+- Redash bootstrap: apps/worker/redash/dev/stack.yml:6,28,63,96 hardcode REDASH_DATABASE_URL; Makefile:112-124 hardcodes the URL and `|| true`; clean DB leaves alembic_version=0. Fix: one deploy+bootstrap path using the actual deployed URL, idempotent rerun, no hardcoded production URL.
+- nginx optional upstream: apps/manager/nginx/dev/nginx.conf:14-33 resolves all static upstreams at config load; nginx exits when grafana/redisinsight is not resolvable. Fix: core routes independent of optional upstreams, or make RedisInsight/Grafana hard dependencies with a clear startup/health contract. Test by simulating RedisInsight/Grafana absent.
+- Signal/init: redash-server starts gunicorn, gets SIGTERM after ~2 min and does not exit ("did not receive an exit event"); redisinsight/cloudbeaver report zombie PIDs and "Use the --init option". Fix: init/signal contract and stop-timeout expectations for the affected services.
+- Grafana DNS: failed task shows `lookup postgres on 127.0.0.11:53: no such host`; both Grafana and Postgres are on the same overlay network (ns5pz06n6qq42tzsdx0rzeb6w). Classify as a separate overlay/DNS issue if it reproduces; not fixed here.
+- Sandbox limits (E1, not E2): Docker 29.4.0 vs 29.7.2 skew; worker 3976 MB total / ~798 MB available vs the stack's ~4.5 GB limits and the 6 GB preflight minimum. A clean green run needs a >=6 GB worker with the pinned engine and the E2 fixes.
+
+5. HARNESS FIX IN THIS COMMIT
+----------------------------
+- infra/lab/lib.sh: added lab_cleanup_node_containers() to remove leftover lab containers on the worker (previously only the manager was cleaned); IDs are normalized to spaces so multi-ID `docker rm` works over the remote shell.
+- infra/lab/down.sh: calls the worker cleanup before removing the overlay network; reports the exact network-removal error instead of hiding it; final leftover check includes worker containers.
+- Verified: `make lab-down` removes the stack, manager/worker leftover containers, and removes the obs-test_* volumes when LAB_CLEAN_VOLUMES=1; it now exits non-zero with the exact daemon error when an overlay network is stuck, rather than pretending cleanup succeeded.
