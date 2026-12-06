@@ -7,12 +7,12 @@ services:
       protocol: tcp
       mode: host
     volumes:
-    - ${STACK_ROOT:-.}/apps/portal:/usr/share/nginx/html/portal:ro
-    - ${STACK_ROOT:-.}/apps/grafana/${OBS_ENV:-dev}/nginx.conf:/etc/nginx/apps/grafana.conf:ro
-    - ${STACK_ROOT:-.}/apps/database/${OBS_ENV:-dev}/nginx.conf:/etc/nginx/apps/database.conf:ro
-    - ${STACK_ROOT:-.}/apps/redis/${OBS_ENV:-dev}/nginx.conf:/etc/nginx/apps/redis.conf:ro
-    - ${STACK_ROOT:-.}/apps/redash/${OBS_ENV:-dev}/nginx.conf:/etc/nginx/apps/redash.conf:ro
-    - ${STACK_ROOT:-.}/apps/portal/${OBS_ENV:-dev}/nginx.conf:/etc/nginx/apps/portal.conf:ro
+    - ${STACK_ROOT:-.}/apps/manager/portal:/usr/share/nginx/html/portal:ro
+    - ${STACK_ROOT:-.}/apps/manager/grafana/${OBS_ENV:-dev}/nginx.conf:/etc/nginx/apps/grafana.conf:ro
+    - ${STACK_ROOT:-.}/apps/manager/database/${OBS_ENV:-dev}/nginx.conf:/etc/nginx/apps/database.conf:ro
+    - ${STACK_ROOT:-.}/apps/manager/redis/${OBS_ENV:-dev}/nginx.conf:/etc/nginx/apps/redis.conf:ro
+    - ${STACK_ROOT:-.}/apps/worker/redash/${OBS_ENV:-dev}/nginx.conf:/etc/nginx/apps/redash.conf:ro
+    - ${STACK_ROOT:-.}/apps/manager/portal/${OBS_ENV:-dev}/nginx.conf:/etc/nginx/apps/portal.conf:ro
     configs:
     - source: nginx_conf
       target: /etc/nginx/nginx.conf
@@ -47,4 +47,4 @@ services:
           memory: 256M
 configs:
   nginx_conf:
-    file: ${STACK_ROOT:-.}/apps/nginx/${OBS_ENV:-dev}/nginx.conf
+    file: ${STACK_ROOT:-.}/apps/manager/nginx/${OBS_ENV:-dev}/nginx.conf

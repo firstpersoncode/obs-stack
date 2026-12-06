@@ -28,24 +28,28 @@ The following paths and responsibilities exist in the current repository:
 | Path | Responsibility |
 | --- | --- |
 | `infra/stack.{dev,prod}.yml` | Defines the shared Docker Swarm base (currently the `obs` overlay network); per-app stacks add volumes/configs |
-| `apps/<app>/{dev,prod}/stack.yml` | Defines the services for one app bundle in dev/prod (one bundle can contain several services) |
+| `apps/{manager,worker}/<app>/{dev,prod}/stack.yml` | Defines the services for one app bundle in dev/prod (one bundle can contain several services) |
 | `.env.example` | Documents environment variables required by the Swarm stack and agent MCP integrations |
 | `.gitignore` | Excludes local secrets, local data, logs, and generated dependencies |
-| `apps/nginx/dev/nginx.conf` | Nginx gateway config for local dev |
-| `apps/nginx/prod/nginx.conf` | Nginx gateway config for production hardening profile |
-| `apps/database/cloudbeaver.conf` | CloudBeaver server and application configuration |
-| `apps/database/initial-data-sources.conf` | Initial read only AppDB connection for CloudBeaver |
-| `apps/redash/provision-redash-datasource.sh` | Idempotent Redash datasource provisioning script |
-| `apps/database/init-appdb.sh` | First initialization of the local AppDB, sample tables/data, and read only database role |
-| `apps/redis/redis.conf` | Redis persistence, memory, and runtime configuration |
-| `apps/grafana/prometheus.swarm.yml` | Prometheus scrape configuration for Swarm (route-prefix aware); `apps/grafana/prometheus.yml` is the non-Swarm variant |
-| `apps/grafana/loki-config.yaml` | Loki storage, schema, and retention configuration |
-| `apps/grafana/config.alloy` | Docker container log discovery and forwarding to Loki |
-| `apps/grafana/provisioning/datasources/datasources.yaml` | Grafana Prometheus and Loki datasource provisioning |
+| `apps/manager/nginx/dev/nginx.conf` | Nginx gateway config for local dev |
+| `apps/manager/nginx/prod/nginx.conf` | Nginx gateway config for production hardening profile |
+| `apps/manager/database/cloudbeaver.conf` | CloudBeaver server and application configuration |
+| `apps/manager/database/initial-data-sources.conf` | Initial read only AppDB connection for CloudBeaver |
+| `apps/worker/redash/provision-redash-datasource.sh` | Idempotent Redash datasource provisioning script |
+| `apps/manager/database/init-appdb.sh` | First initialization of the local AppDB, sample tables/data, and read only database role |
+| `apps/manager/redis/redis.conf` | Redis persistence, memory, and runtime configuration |
+| `apps/manager/grafana/prometheus.swarm.yml` | Prometheus scrape configuration for Swarm (route-prefix aware); `apps/manager/grafana/prometheus.yml` is the non-Swarm variant |
+| `apps/manager/grafana/loki-config.yaml` | Loki storage, schema, and retention configuration |
+| `apps/manager/grafana/config.alloy` | Docker container log discovery and forwarding to Loki |
+| `apps/manager/grafana/provisioning/datasources/datasources.yaml` | Grafana Prometheus and Loki datasource provisioning |
 
-App bundles: `database` (postgres, wal-g, cloudbeaver), `grafana` (grafana, alloy, loki, prometheus, node-exporter), `redash` (server/worker/scheduler/init), `redis` (redis, redisinsight), `nginx` (gateway), `portal` (static assets only). `make` discovers `apps/*/{dev,prod}/stack.yml` and `config.yml`.
+Manager-runtime bundles: `database` (postgres, wal-g, cloudbeaver), `grafana` (grafana, alloy, loki, prometheus, node-exporter), `redis` (redis, redisinsight), `nginx` (gateway), `portal` (static assets only). The only worker-only bundle is `redash` (server/worker/scheduler/init) under `apps/worker/redash/`. `make` discovers every `apps/{manager,worker}/*/{dev,prod}/stack.yml` and `config.yml`.
 
 Always inspect the current tree before relying on this list. Do not assume an undocumented path, dashboard, script, or service exists.
+
+### Adding a new service
+
+Use the "Adding a new service" section in `apps/README.md` for the full checklist. In short: manager-runtime services go under `apps/manager/<app>/` and worker-only services go under `apps/worker/<app>/`; add the service to an existing bundle when it shares that bundle's lifecycle, or create a new bundle only for independent deployment, config, or lifecycle. Include `dev/stack.yml`, optional `dev/config.yml`, and the `prod/` equivalents. Discovery, Nginx routing, and placement rules are documented in `apps/README.md`; follow them and validate with `make config ENV=dev` and `make config ENV=prod`.
 
 ## 3. Runtime Architecture
 
@@ -53,7 +57,7 @@ Always inspect the current tree before relying on this list. Do not assume an un
 
 The Swarm project is named `obs-stack` and uses one overlay network named `obs`.
 
-Images are version pinned in `apps/<app>/{dev,prod}/stack.yml`. Do not replace pinned versions with `latest`. Any image upgrade must be deliberate, checked for compatibility, and documented with the reason and validation evidence.
+Images are version pinned in `apps/{manager,worker}/<app>/{dev,prod}/stack.yml`. Do not replace pinned versions with `latest`. Any image upgrade must be deliberate, checked for compatibility, and documented with the reason and validation evidence.
 
 Persistent state is stored in named Docker volumes:
 
@@ -91,7 +95,7 @@ Only Nginx publishes a host port. All other services are reachable on the `obs` 
 
 ### 3.3 Request routing
 
-Nginx config is selected by deployment profile: `apps/nginx/dev/nginx.conf` for dev and `apps/nginx/prod/nginx.conf` for production. Config is mounted via the Swarm `nginx_conf` config. Use `make` with `ENV=dev|prod` as the normal entrypoint (see `README.md`). The gateway listens on port 80 in dev. Production uses `apps/nginx/prod/nginx.conf`; it is not production-ready until the hardening checklist (TLS, host bindings, authentication) is complete.
+Nginx config is selected by deployment profile: `apps/manager/nginx/dev/nginx.conf` for dev and `apps/manager/nginx/prod/nginx.conf` for production. Config is mounted via the Swarm `nginx_conf` config. Use `make` with `ENV=dev|prod` as the normal entrypoint (see `README.md`). The gateway listens on port 80 in dev. Production uses `apps/manager/nginx/prod/nginx.conf`; it is not production-ready until the hardening checklist (TLS, host bindings, authentication) is complete.
 
 | Local path | Backend |
 | --- | --- |
@@ -111,19 +115,19 @@ When troubleshooting a path or redirect issue, inspect both the upstream applica
 There is one PostgreSQL container, `postgres`, with two logical databases:
 
 - `redash`, used for Redash metadata.
-- `appdb`, the local application database initialized by `apps/database/init-appdb.sh`.
+- `appdb`, the local application database initialized by `apps/manager/database/init-appdb.sh`.
 
 The initialization script creates sample `users` and `orders` tables and an `app_ro` login role with SELECT privileges on the initialized schema. The script is mounted into the PostgreSQL image's first initialization directory. PostgreSQL initialization scripts run when the data directory is first initialized, not on every container restart.
 
 The CloudBeaver initial connection is named `AppDB (read-only)` and targets `appdb` using `app_ro`. Preserve its read only intent.
 
-DBHub is not a service defined in `apps/<app>/{dev,prod}/stack.yml`. The README documents its Hermes MCP configuration outside this repository at `~/.hermes/mcp/dbhub/dbhub.toml`. The documented default target is `appdb` on the shared PostgreSQL instance. A managed database can be configured by changing that external DBHub configuration. Do not invent or add a DBHub container, repository config file, or fallback DSN without an approved requirement.
+DBHub is not a service defined in `apps/{manager,worker}/<app>/{dev,prod}/stack.yml`. The README documents its Hermes MCP configuration outside this repository at `~/.hermes/mcp/dbhub/dbhub.toml`. The documented default target is `appdb` on the shared PostgreSQL instance. A managed database can be configured by changing that external DBHub configuration. Do not invent or add a DBHub container, repository config file, or fallback DSN without an approved requirement.
 
 Do not grant write privileges to `app_ro`, use an administrative database account for routine agent inspection, or silently change the DBHub target. Treat changes to database roles, grants, initialization behavior, and connection targets as security sensitive.
 
 ### 3.5 Redis
 
-Redis is a single instance defined in `apps/redis/{dev,prod}/stack.yml`, configured by `apps/redis/redis.conf` (the same bundle also runs RedisInsight).
+Redis is a single instance defined in `apps/manager/redis/{dev,prod}/stack.yml`, configured by `apps/manager/redis/redis.conf` (the same bundle also runs RedisInsight).
 
 Current configuration enables append only persistence, uses a 256 MB memory limit with `allkeys-lru`, and binds inside the container. It has no direct host port; Redash uses Redis over the `obs` overlay network for its cache and queues. The same instance is available for application caching and queue use. In a multi-node Swarm deployment, Redis runs on a stateful node (pinned via placement constraints) and is accessible to all services over the overlay network.
 
@@ -131,12 +135,12 @@ Do not assume Redis databases, key prefixes, queue names, or application ownersh
 
 ### 3.6 Metrics and logs
 
-Prometheus is configured by `apps/grafana/prometheus.swarm.yml` (the Swarm variant; `apps/grafana/prometheus.yml` is the non-Swarm variant). The current scrape jobs are:
+Prometheus is configured by `apps/manager/grafana/prometheus.swarm.yml` (the Swarm variant; `apps/manager/grafana/prometheus.yml` is the non-Swarm variant). The current scrape jobs are:
 
 - Prometheus itself.
 - Node Exporter at `node-exporter:9100`.
 
-Grafana provisions Prometheus and Loki datasources from `apps/grafana/provisioning/datasources/datasources.yaml`.
+Grafana provisions Prometheus and Loki datasources from `apps/manager/grafana/provisioning/datasources/datasources.yaml`.
 
 Grafana Alloy uses Docker service discovery and the Docker socket to discover container logs, then forwards them to Loki at `http://loki:3100/loki/api/v1/push`.
 
@@ -150,7 +154,7 @@ The Docker socket gives Alloy access to Docker daemon information and is securit
 
 Redash runs as separate server, worker, scheduler, and one shot initialization services. It uses the shared PostgreSQL instance for metadata and Redis for caching and queues.
 
-The repository includes `apps/redash/provision-redash-datasource.sh` for idempotent datasource creation through the Redash API. The script requires `REDASH_URL`, `REDASH_API_KEY`, `REDASH_DATASOURCE_NAME`, and `REDASH_DATASOURCE_TYPE`, plus datasource connection variables as applicable.
+The repository includes `apps/worker/redash/provision-redash-datasource.sh` for idempotent datasource creation through the Redash API. The script requires `REDASH_URL`, `REDASH_API_KEY`, `REDASH_DATASOURCE_NAME`, and `REDASH_DATASOURCE_TYPE`, plus datasource connection variables as applicable.
 
 Do not print API keys or datasource passwords. Inspect the script before changing its API behavior, request payload, or idempotency logic.
 
@@ -178,7 +182,7 @@ The README also documents external Hermes configuration for DBHub, Redash, and G
 
 Do not replace real credentials with placeholders in an existing user environment. Do not rotate credentials, change authentication, or overwrite local configuration unless the task explicitly authorizes it.
 
-Important existing configuration behavior to preserve and verify when touching database initialization: `apps/database/init-appdb.sh` currently has a fallback value for `APP_DB_PASSWORD`. Do not silently treat that fallback as a secure default. Any change to required environment validation or initialization semantics must account for existing persistent volumes and be documented.
+Important existing configuration behavior to preserve and verify when touching database initialization: `apps/manager/database/init-appdb.sh` currently has a fallback value for `APP_DB_PASSWORD`. Do not silently treat that fallback as a secure default. Any change to required environment validation or initialization semantics must account for existing persistent volumes and be documented.
 
 ## 5. Local Development Workflow
 

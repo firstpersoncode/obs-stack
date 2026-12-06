@@ -60,7 +60,7 @@ jobs:
           set -a && . ./.env && set +a
           export OBS_ENV=dev
           STACK_ARGS="-c infra/stack.dev.yml"
-          for f in apps/*/dev/stack.yml apps/*/dev/config.yml; do
+          for f in apps/manager/*/dev/stack.yml apps/worker/*/dev/stack.yml apps/manager/*/dev/config.yml apps/worker/*/dev/config.yml; do
             [ -f "$f" ] && STACK_ARGS="$STACK_ARGS -c $f"
           done
           STACK_ROOT=$GITHUB_WORKSPACE docker stack config $STACK_ARGS > /tmp/dev-stack.rendered.yml
@@ -71,11 +71,25 @@ jobs:
           set -a && . ./.env && set +a
           export OBS_ENV=prod
           STACK_ARGS="-c infra/stack.prod.yml"
-          for f in apps/*/prod/stack.yml apps/*/prod/config.yml; do
+          for f in apps/manager/*/prod/stack.yml apps/worker/*/prod/stack.yml apps/manager/*/prod/config.yml apps/worker/*/prod/config.yml; do
             [ -f "$f" ] && STACK_ARGS="$STACK_ARGS -c $f"
           done
           STACK_ROOT=$GITHUB_WORKSPACE docker stack config $STACK_ARGS > /tmp/prod-stack.rendered.yml
           test -s /tmp/prod-stack.rendered.yml
+
+      - name: Validate Redash worker placement
+        run: |
+          python3 -m pip install --quiet --user pyyaml
+          python3 - <<'PY'
+          import yaml
+          with open('/tmp/dev-stack.rendered.yml') as f:
+              stack = yaml.safe_load(f)
+          services = stack['services']
+          for name in ('redash-init', 'redash-server', 'redash-worker', 'redash-scheduler'):
+              constraints = services[name]['deploy']['placement']['constraints']
+              assert 'node.role == worker' in constraints, f'{name} is not pinned to workers'
+          print('Redash services are pinned to worker nodes')
+          PY
 
       - name: Validate no container_name in stack files
         run: |
@@ -134,7 +148,7 @@ jobs:
           set -a && . ./.env && set +a
           export OBS_ENV=dev
           STACK_ARGS="-c infra/stack.dev.yml"
-          for f in apps/*/dev/stack.yml apps/*/dev/config.yml; do
+          for f in apps/manager/*/dev/stack.yml apps/worker/*/dev/stack.yml apps/manager/*/dev/config.yml apps/worker/*/dev/config.yml; do
             [ -f "$f" ] && STACK_ARGS="$STACK_ARGS -c $f"
           done
           STACK_ROOT=$GITHUB_WORKSPACE docker stack deploy --prune --resolve-image always $STACK_ARGS obs-stack
@@ -144,7 +158,7 @@ jobs:
           ready=0
           for i in $(seq 1 60); do
             if ! docker stack services obs-stack --format '{{.Name}} {{.Replicas}}' \
-                | grep -vE 'redash-init|wal-g-init-perms|node-exporter' | grep -q '0/'; then
+                | grep -vE 'redash-|wal-g-init-perms|node-exporter' | grep -q '0/'; then
               ready=1; break
             fi
             sleep 5
@@ -160,7 +174,11 @@ jobs:
         run: |
           set -e
           curl -sf http://127.0.0.1/health >/dev/null && echo "Nginx OK"
-          curl -sf http://127.0.0.1/redash/ -o /dev/null && echo "Redash OK"
+          if docker node ls --filter role=worker --format '{{.Hostname}}' | grep -q .; then
+            curl -sf http://127.0.0.1/redash/ -o /dev/null && echo "Redash OK"
+          else
+            echo "No worker node; skipping Redash endpoint check (Redash is pinned to workers)."
+          fi
           curl -sf http://127.0.0.1/grafana/ -o /dev/null && echo "Grafana OK"
           curl -sf http://127.0.0.1/prometheus/ -o /dev/null && echo "Prometheus OK"
 

@@ -11,6 +11,10 @@ services:
     deploy:
       mode: replicated
       replicas: 0
+      # Redash is auxiliary; keep it off the manager and run it on a worker.
+      placement:
+        constraints:
+        - node.role == worker
       restart_policy:
         condition: none
       resources:
@@ -34,6 +38,10 @@ services:
       timeout: 5s
       retries: 10
     deploy:
+      # Redash is auxiliary; keep it off the manager and run it on a worker.
+      placement:
+        constraints:
+        - node.role == worker
       replicas: 2
       restart_policy:
         condition: on-failure
@@ -61,6 +69,10 @@ services:
     networks:
     - obs
     deploy:
+      # Redash is auxiliary; keep it off the manager and run it on a worker.
+      placement:
+        constraints:
+        - node.role == worker
       replicas: 2
       restart_policy:
         condition: on-failure
@@ -87,6 +99,10 @@ services:
     networks:
     - obs
     deploy:
+      # Redash is auxiliary; keep it off the manager and run it on a worker.
+      placement:
+        constraints:
+        - node.role == worker
       replicas: 1
       restart_policy:
         condition: on-failure

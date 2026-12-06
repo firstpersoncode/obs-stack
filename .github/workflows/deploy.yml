@@ -73,7 +73,7 @@ jobs:
             fi
             STACK_ARGS="-c infra/stack.${ENV_PROFILE:-dev}.yml"
             ENV_DIR="${ENV_PROFILE:-dev}"
-            for f in apps/*/$ENV_DIR/stack.yml apps/*/$ENV_DIR/config.yml; do
+            for f in apps/manager/*/$ENV_DIR/stack.yml apps/worker/*/$ENV_DIR/stack.yml apps/manager/*/$ENV_DIR/config.yml apps/worker/*/$ENV_DIR/config.yml; do
               [ -f "$f" ] && STACK_ARGS="$STACK_ARGS -c $f"
             done
             docker stack deploy --prune --resolve-image always $STACK_ARGS "${STACK_NAME:-obs-stack}"

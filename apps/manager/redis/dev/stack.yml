@@ -6,7 +6,7 @@ services:
     - /usr/local/etc/redis/redis.conf
     volumes:
     - redis_data:/data
-    - ${STACK_ROOT:-.}/apps/redis/redis.conf:/usr/local/etc/redis/redis.conf:ro
+    - ${STACK_ROOT:-.}/apps/manager/redis/redis.conf:/usr/local/etc/redis/redis.conf:ro
     networks:
     - obs
     healthcheck:
