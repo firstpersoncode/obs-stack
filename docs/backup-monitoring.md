@@ -37,7 +37,7 @@ All metrics are gauges with a low-cardinality `target` label (default `local`; s
 ## Where the .prom file lives
 
 - **Exporter default output:** `/var/lib/node_exporter/textfile_collector/walg_backup.prom`
-- **In this Swarm stack:** node_exporter mounts `${WALG_TEXTFILE_DIR:-./data/walg-backup}` (host) to `/var/lib/node_exporter/textfile_collector` (container, read-only) and runs with:
+- **In this Swarm stack:** node_exporter mounts `./data/walg-backup` (host) to `/var/lib/node_exporter/textfile_collector` (container, read-only) and runs with:
   - `--collector.textfile.directory=/var/lib/node_exporter/textfile_collector`
 
 So the default host-visible file is:
@@ -112,7 +112,7 @@ Defined in `apps/grafana/rules/walg-backup.rules.yml`:
 - Treat as potential restore-risk until verified healthy.
 
 ### WalgBackupMissing
-- Confirm `.prom` file exists in `${WALG_TEXTFILE_DIR:-./data/walg-backup}`.
+- Confirm the `.prom` file exists in `./data/walg-backup` (the host directory mounted into node_exporter).
 - Confirm node_exporter has the textfile collector arg and mount.
 - Query Prometheus: `obs_backup_last_run_timestamp`.
 

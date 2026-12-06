@@ -15,7 +15,7 @@ This repository provisions a Docker Swarm based Platform-as-a-Service (PaaS) for
 - A browser based database administration interface through CloudBeaver.
 - A single local HTTP entry point through Nginx.
 
-The checked in stack targets macOS with OrbStack Docker. Services are intended to bind to loopback on the host, not to be exposed publicly.
+The checked-in stack targets macOS with OrbStack Docker. Nginx publishes host port 80 in dev; internal services have no direct host ports. Keep the dev gateway loopback-bound when the host is shared, and do not expose the stack publicly without the production hardening checklist.
 
 This repository contains infrastructure configuration, service configuration, and provisioning scripts. It is not the source code for the Hermes agent, Redash, Grafana, DBHub, or the application whose data may be inspected.
 
@@ -29,7 +29,7 @@ The following paths and responsibilities exist in the current repository:
 | --- | --- |
 | `infra/stack.{dev,prod}.yml` | Defines the shared Docker Swarm base (currently the `obs` overlay network); per-app stacks add volumes/configs |
 | `apps/<app>/{dev,prod}/stack.yml` | Defines the services for one app bundle in dev/prod (one bundle can contain several services) |
-| `.env.example` | Documents environment variables required by the Compose stack and agent MCP integrations |
+| `.env.example` | Documents environment variables required by the Swarm stack and agent MCP integrations |
 | `.gitignore` | Excludes local secrets, local data, logs, and generated dependencies |
 | `apps/nginx/dev/nginx.conf` | Nginx gateway config for local dev |
 | `apps/nginx/prod/nginx.conf` | Nginx gateway config for production hardening profile |
@@ -49,47 +49,49 @@ Always inspect the current tree before relying on this list. Do not assume an un
 
 ## 3. Runtime Architecture
 
-### 3.1 Compose project
+### 3.1 Swarm stack
 
-The Swarm project is named `obs-stack` and uses one bridge network named `obs`.
+The Swarm project is named `obs-stack` and uses one overlay network named `obs`.
 
 Images are version pinned in `apps/<app>/{dev,prod}/stack.yml`. Do not replace pinned versions with `latest`. Any image upgrade must be deliberate, checked for compatibility, and documented with the reason and validation evidence.
 
 Persistent state is stored in named Docker volumes:
 
 - `postgres_data`
+- `walg_backups`
 - `grafana_data`
 - `prometheus_data`
 - `loki_data`
 - `alloy_data`
 - `redis_data`
+- `redisinsight_data`
 - `cloudbeaver_data`
 
 Do not delete, recreate, or migrate persistent volumes as a troubleshooting shortcut. Such actions can destroy user data. Explain the impact and obtain authorization before destructive operations.
 
 ### 3.2 Services
 
-| Compose service | Purpose | Host binding |
+| Swarm service | Purpose | Access |
 | --- | --- | --- |
-| `postgres` | Shared PostgreSQL instance containing the Redash metadata database and local `appdb` | `127.0.0.1:5433` |
-| `redis` | Redash cache and queue backend, also available for application caching and queues on any node | `127.0.0.1:6380` |
-| `cloudbeaver` | Browser based database UI | No direct host port, accessed through Nginx |
+| `postgres` | Shared PostgreSQL instance containing the Redash metadata database and local `appdb` | No direct host port; overlay network only |
+| `redis` | Redash cache and queue backend, also available for application caching and queues | No direct host port; overlay network only |
+| `cloudbeaver` | Browser based database UI | Through Nginx `/cloudbeaver/` |
 | `redash-init` | One shot Redash database initialization | Internal only |
-| `redash-server` | Redash web application | `127.0.0.1:5000` |
+| `redash-server` | Redash web application | Through Nginx `/redash/` |
 | `redash-worker` | Redash background query and task worker | Internal only |
 | `redash-scheduler` | Redash scheduled query scheduler | Internal only |
-| `grafana` | Dashboards and visualization | `127.0.0.1:3000` |
-| `prometheus` | Metrics collection and storage | `127.0.0.1:9090` |
+| `grafana` | Dashboards and visualization | Through Nginx `/grafana/` |
+| `prometheus` | Metrics collection and storage | Through Nginx `/prometheus/` in dev; blocked on the public prod gateway |
 | `node-exporter` | Host metrics exporter | Internal only |
-| `loki` | Log aggregation and query backend | `127.0.0.1:3100` |
-| `alloy` | Discovers Docker containers and forwards their logs to Loki | `127.0.0.1:12345` |
-| `nginx` | Local HTTP gateway | `127.0.0.1:80` |
+| `loki` | Log aggregation and query backend | Internal only |
+| `alloy` | Discovers Docker containers and forwards their logs to Loki | Internal only (global) |
+| `nginx` | Local HTTP gateway | Host port 80 (dev; prod requires hardening) |
 
-The Swarm stack currently publishes several service ports directly on loopback in addition to routing selected services through Nginx. Do not describe Nginx as the exclusive access path for every service. CloudBeaver is the exception with no direct host port.
+Only Nginx publishes a host port. All other services are reachable on the `obs` overlay network or through Nginx. Do not add direct service host ports without an approved exposure design.
 
 ### 3.3 Request routing
 
-Nginx config is selected by deployment profile: `apps/nginx/dev/nginx.conf` for dev and `apps/nginx/prod/nginx.conf` for production. Config is mounted via the Swarm `nginx_conf` config. Use `make` with `ENV=dev|prod` as the normal entrypoint (see `README.md`). The gateway listens on port 80 in dev; production terminates TLS on 80/443 per the production override.
+Nginx config is selected by deployment profile: `apps/nginx/dev/nginx.conf` for dev and `apps/nginx/prod/nginx.conf` for production. Config is mounted via the Swarm `nginx_conf` config. Use `make` with `ENV=dev|prod` as the normal entrypoint (see `README.md`). The gateway listens on port 80 in dev. Production uses `apps/nginx/prod/nginx.conf`; it is not production-ready until the hardening checklist (TLS, host bindings, authentication) is complete.
 
 | Local path | Backend |
 | --- | --- |
@@ -115,7 +117,7 @@ The initialization script creates sample `users` and `orders` tables and an `app
 
 The CloudBeaver initial connection is named `AppDB (read-only)` and targets `appdb` using `app_ro`. Preserve its read only intent.
 
-DBHub is not a service defined in `apps/<service>/stack.yml`. The README documents its Hermes MCP configuration outside this repository at `~/.hermes/mcp/dbhub/dbhub.toml`. The documented default target is `appdb` on the shared PostgreSQL instance. A managed database can be configured by changing that external DBHub configuration. Do not invent or add a DBHub container, repository config file, or fallback DSN without an approved requirement.
+DBHub is not a service defined in `apps/<app>/{dev,prod}/stack.yml`. The README documents its Hermes MCP configuration outside this repository at `~/.hermes/mcp/dbhub/dbhub.toml`. The documented default target is `appdb` on the shared PostgreSQL instance. A managed database can be configured by changing that external DBHub configuration. Do not invent or add a DBHub container, repository config file, or fallback DSN without an approved requirement.
 
 Do not grant write privileges to `app_ro`, use an administrative database account for routine agent inspection, or silently change the DBHub target. Treat changes to database roles, grants, initialization behavior, and connection targets as security sensitive.
 
@@ -123,7 +125,7 @@ Do not grant write privileges to `app_ro`, use an administrative database accoun
 
 Redis is a single instance defined in `apps/redis/{dev,prod}/stack.yml`, configured by `apps/redis/redis.conf` (the same bundle also runs RedisInsight).
 
-Current configuration enables append only persistence, uses a 256 MB memory limit with `allkeys-lru`, and binds inside the container. The host port is published only on loopback. Redash uses Redis for its cache and queues. The same instance is available for application caching and queue use. In a multi-node Swarm deployment, Redis runs on a stateful node (pinned via placement constraints) and is accessible to all services over the overlay network.
+Current configuration enables append only persistence, uses a 256 MB memory limit with `allkeys-lru`, and binds inside the container. It has no direct host port; Redash uses Redis over the `obs` overlay network for its cache and queues. The same instance is available for application caching and queue use. In a multi-node Swarm deployment, Redis runs on a stateful node (pinned via placement constraints) and is accessible to all services over the overlay network.
 
 Do not assume Redis databases, key prefixes, queue names, or application ownership that are not established by the actual configuration or project documentation. Do not flush keys or change persistence and eviction behavior without understanding the impact on Redash and other consumers.
 
@@ -240,16 +242,15 @@ make ps ENV=dev
 docker service logs --tail=100 obs-stack_<affected-service>
 ```
 
-The following host endpoints are configured by the current Compose and Nginx configuration:
+The following host endpoints are configured by the current Swarm and Nginx configuration:
 
 - `http://127.0.0.1/health`
 - `http://127.0.0.1/grafana/`
 - `http://127.0.0.1/redash/`
 - `http://127.0.0.1/prometheus/`
 - `http://127.0.0.1/cloudbeaver/`
-- `http://127.0.0.1:3000`, direct Grafana loopback port.
-- `http://127.0.0.1:5000`, direct Redash loopback port.
-- `http://127.0.0.1:9090`, direct Prometheus loopback port.
+
+Only Nginx publishes a host port. Internal services have no direct host ports; reach them through Nginx or the `obs` overlay network.
 
 A configured URL is not proof that the service is healthy. Verify actual HTTP responses and service health. Do not claim successful integration based only on a running container.
 
@@ -259,14 +260,14 @@ Do not run destructive verification against persistent databases, Redis, or volu
 
 ## 7. Change Specific Rules
 
-### Compose and service configuration
+### Stack and service configuration
 
 - Keep service versions pinned.
 - Preserve the `obs` network unless a documented design change requires otherwise.
-- Preserve loopback host bindings. Never change a `127.0.0.1` binding to `0.0.0.0` without explicit authorization and a security review.
+- Keep the dev Nginx gateway on loopback when the host is shared. Never expose internal services or change a host binding to `0.0.0.0` without explicit authorization and a security review.
 - Preserve health checks and dependency conditions. Update them when service startup behavior changes.
 - Understand named volume implications before changing mounts or volume names.
-- Keep credentials in environment configuration or approved secret mechanisms, never in Compose literals.
+- Keep credentials in environment configuration or approved secret mechanisms, never in stack literals.
 
 ### Nginx and URL paths
 
@@ -284,7 +285,7 @@ Do not run destructive verification against persistent databases, Redis, or volu
 
 ### Telemetry and host access
 
-- Keep Prometheus scrape targets aligned with services that actually exist on the Compose network.
+- Keep Prometheus scrape targets aligned with services that actually exist on the `obs` overlay network.
 - Keep Alloy log discovery and Loki endpoint configuration consistent.
 - Treat Docker socket access, host PID namespace, and host root filesystem mounts as privileged host integrations.
 - Do not add collection of application data, secrets, or personal information to logs or metrics.
@@ -300,9 +301,9 @@ Do not run destructive verification against persistent databases, Redis, or volu
 
 ## 8. Security and Exposure Boundaries
 
-Default posture is local development on loopback. Production deployment is an approved direction for this project; before production use, complete the production hardening checklist below. Until that checklist is complete, treat the stack as development-grade and do not expose it publicly.
+Default posture is local development; Nginx publishes host port 80 in dev. Keep it loopback-bound when the host is shared. Production deployment is an approved direction for this project; before production use, complete the production hardening checklist below. Until that checklist is complete, treat the stack as development-grade and do not expose it publicly.
 
-- Host published ports must remain bound to loopback unless an approved design explicitly changes this.
+- The dev Nginx host port should remain loopback-bound. Production exposure requires the approved hardening checklist and explicit host binding changes.
 - Never expose PostgreSQL, Redis, Grafana, Redash, Prometheus, Loki, Alloy, or CloudBeaver to an untrusted network as an incidental configuration change.
 - Keep database inspection credentials read only wherever possible.
 - Do not weaken authentication, disable access controls, or enable anonymous access as a troubleshooting shortcut.
@@ -363,7 +364,7 @@ Before reporting completion:
 
 - Review the complete diff.
 - Check for secrets and accidental local state.
-- Confirm that Compose references and mounted paths still exist.
+- Confirm that stack references and mounted paths still exist.
 - Confirm that documentation matches the implementation.
 - State exactly which validation commands were run and their results.
 

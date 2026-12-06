@@ -2,7 +2,7 @@
 
 obs-stack is a Docker Swarm based Platform-as-a-Service (PaaS): a multi-machine-first platform that hosts client applications, cache, queues/Kafka, and the observability stack, with obs-stack as the single entry point (Nginx + TLS + load balancing) for all client traffic. Client production databases and file/object storage remain external by default (managed cloud providers); obs-stack hosts them only for small/MVP clients with best-effort durability.
 
-Services run across Swarm nodes via placement constraints. Grafana, Nginx, Prometheus, and Loki stay on the manager (obs-stack node). All other services — Redash, Postgres, Redis, CloudBeaver, RedisInsight, and client apps — are stateless or volume-pinned and can run on any node.
+Services run across Swarm nodes via explicit placement constraints. Nginx, Postgres, WAL-G, Grafana, Loki, Prometheus, and Redis are pinned to the manager. Redash, CloudBeaver, RedisInsight, and the global Alloy/node-exporter services can run on any node; CloudBeaver and RedisInsight keep local data volumes, so their data is node-local. Only Nginx publishes a host port; all other services are reachable on the `obs` overlay network or through Nginx.
 
 ## Platform boundary
 
@@ -33,8 +33,7 @@ Useful:
 ```bash
 make ps
 make logs
-make down
-# make down ARGS="-v"   # destructive reset
+make down            # removes the stack; volumes are preserved
 ```
 
 Endpoints (dev): `http://127.0.0.1/` (portal), `/grafana/`, `/redash/`, `/prometheus/`, `/cloudbeaver/`, `/redisinsight/`, `/health`.
@@ -44,6 +43,7 @@ Notes:
 - `.env.example` is the committed dev env template; `.env` is local (gitignored). Never commit secrets.
 - Grafana metadata is stored in Postgres (`grafana` DB on `postgres`), not SQLite. `grafana_data` volume remains for plugins/cache only.
 - Every service has `deploy.resources.limits` (CPU + memory) to prevent a single container from starving the stack. Defaults are sized by role (infra higher, observability medium, gateway low); app/client services (Redash, CloudBeaver, RedisInsight) are configurable via env vars (`APP_CPU_LIMIT`/`APP_MEM_LIMIT` as fallback, or per-service `REDASH_*`/`CLOUDBEAVER_*`/`REDISINSIGHT_*` overrides). See `.env.example`. Verify with `docker stats`.
+- Only Nginx publishes a host port (80). Internal services have no direct host ports; reach them through Nginx or the `obs` overlay network.
 - Swarm configs are immutable. After changing a mounted config file (`nginx.conf`, `prometheus.swarm.yml`, `loki-config.yaml`, `config.alloy`), redeploy cleanly with `make down && make up` (volumes are preserved); `make up` alone cannot update existing config content.
 
 ## Grafana Postgres backend
@@ -203,4 +203,4 @@ Notes:
 - RedisInsight: `http://127.0.0.1/redisinsight/` (browser Redis UI). On first launch add the local Redis connection manually in the UI: host `redis`, port `6379` (no auth/TLS in this stack). Data persists in the `redisinsight_data` Docker volume.
 - Redash datasource provisioning: `apps/redash/provision-redash-datasource.sh` (see script/env vars).
 - DBHub/Redash/Grafana MCP are local Hermes integrations (`~/.hermes/config.yaml`); do not put secrets in git.
-- WAL-G backup monitoring (obs-stack DB backups): `apps/database/walg_backup_metrics.py` writes `obs_backup_*` metrics to `${WALG_TEXTFILE_DIR:-./data/walg-backup}/walg_backup.prom` (node_exporter textfile collector). Prometheus rules: `apps/grafana/rules/walg-backup.rules.yml`. Grafana dashboard is provisioned from `apps/grafana/provisioning/dashboards/` (auto-load on startup). Default target is local; opt-in to software-house-controlled S3/R2 is env-only (`WALG_S3_PREFIX` + credentials) and metrics label can be set via `WALG_BACKUP_TARGET` (no code change). Runbook: `docs/backup-monitoring.md`.
+- WAL-G backup monitoring (obs-stack DB backups): `apps/database/walg_backup_metrics.py` writes `obs_backup_*` metrics to the node_exporter textfile directory; when running on the host, use `--output ./data/walg-backup/walg_backup.prom` (or set `WALG_PROM_OUTPUT`). Prometheus rules: `apps/grafana/rules/walg-backup.rules.yml`. Grafana dashboard is provisioned from `apps/grafana/provisioning/dashboards/` (auto-load on startup). Default target is local; opt-in to software-house-controlled S3/R2 is env-only (`WALG_S3_PREFIX` + credentials) and metrics label can be set via `WALG_BACKUP_TARGET` (no code change). Runbook: `docs/backup-monitoring.md`.

@@ -59,7 +59,7 @@ make up ENV=prod ENV_FILE=/secure/path/obs-stack.env
 ```
 
 `make` builds the Swarm config from `infra/stack.<env>.yml` plus every
-`apps/*/{dev,prod}/stack.yml` and `config.yml`. Compose merges the files in that order, so `config.yml` is the place for non-secret environment/service overrides while `stack.yml` owns the service definition.
+`apps/*/{dev,prod}/stack.yml` and `config.yml`. The stack merge combines the files in that order, so `config.yml` is the place for non-secret environment/service overrides while `stack.yml` owns the service definition.
 
 ## Conventions
 
