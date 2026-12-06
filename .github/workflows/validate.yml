@@ -60,7 +60,7 @@ jobs:
           set -a && . ./.env && set +a
           export OBS_ENV=dev
           STACK_ARGS="-c infra/stack.dev.yml"
-          for f in apps/*/dev/stack.yml apps/*/dev/config.yml; do
+          for f in apps/manager/*/dev/stack.yml apps/worker/*/dev/stack.yml apps/manager/*/dev/config.yml apps/worker/*/dev/config.yml; do
             [ -f "$f" ] && STACK_ARGS="$STACK_ARGS -c $f"
           done
           STACK_ROOT=$GITHUB_WORKSPACE docker stack config $STACK_ARGS > /tmp/dev-stack.rendered.yml
@@ -71,7 +71,7 @@ jobs:
           set -a && . ./.env && set +a
           export OBS_ENV=prod
           STACK_ARGS="-c infra/stack.prod.yml"
-          for f in apps/*/prod/stack.yml apps/*/prod/config.yml; do
+          for f in apps/manager/*/prod/stack.yml apps/worker/*/prod/stack.yml apps/manager/*/prod/config.yml apps/worker/*/prod/config.yml; do
             [ -f "$f" ] && STACK_ARGS="$STACK_ARGS -c $f"
           done
           STACK_ROOT=$GITHUB_WORKSPACE docker stack config $STACK_ARGS > /tmp/prod-stack.rendered.yml
@@ -148,7 +148,7 @@ jobs:
           set -a && . ./.env && set +a
           export OBS_ENV=dev
           STACK_ARGS="-c infra/stack.dev.yml"
-          for f in apps/*/dev/stack.yml apps/*/dev/config.yml; do
+          for f in apps/manager/*/dev/stack.yml apps/worker/*/dev/stack.yml apps/manager/*/dev/config.yml apps/worker/*/dev/config.yml; do
             [ -f "$f" ] && STACK_ARGS="$STACK_ARGS -c $f"
           done
           STACK_ROOT=$GITHUB_WORKSPACE docker stack deploy --prune --resolve-image always $STACK_ARGS obs-stack

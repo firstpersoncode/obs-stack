@@ -3,16 +3,17 @@ SHELL := /bin/bash
 
 ENV ?= dev
 ENV_FILE ?=
+APP_ROOTS := apps/manager apps/worker
 
 ifeq ($(ENV),dev)
   ENV_FILE_EFFECTIVE := $(if $(strip $(ENV_FILE)),$(ENV_FILE),.env)
   STACK_FILE := infra/stack.dev.yml
-  SERVICE_STACKS := $(wildcard apps/*/dev/stack.yml) $(wildcard apps/*/dev/config.yml)
+  SERVICE_STACKS := $(foreach root,$(APP_ROOTS),$(wildcard $(root)/*/dev/stack.yml) $(wildcard $(root)/*/dev/config.yml))
   PROFILE_NOTE := dev (infra/stack.dev.yml + per-app stacks/configs)
 else ifeq ($(ENV),prod)
   ENV_FILE_EFFECTIVE := $(ENV_FILE)
   STACK_FILE := infra/stack.prod.yml
-  SERVICE_STACKS := $(wildcard apps/*/prod/stack.yml) $(wildcard apps/*/prod/config.yml)
+  SERVICE_STACKS := $(foreach root,$(APP_ROOTS),$(wildcard $(root)/*/prod/stack.yml) $(wildcard $(root)/*/prod/config.yml))
   PROFILE_NOTE := prod (infra/stack.prod.yml + per-app stacks/configs)
 else
   $(error Invalid ENV='$(ENV)'. Use ENV=dev or ENV=prod)

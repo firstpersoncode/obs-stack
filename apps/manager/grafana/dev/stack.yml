@@ -6,7 +6,7 @@ services:
       GF_DATABASE_PASSWORD: ${GRAFANA_DB_PASSWORD:-change_me}
     volumes:
     - grafana_data:/var/lib/grafana
-    - ${STACK_ROOT:-.}/apps/grafana/provisioning:/etc/grafana/provisioning:ro
+    - ${STACK_ROOT:-.}/apps/manager/grafana/provisioning:/etc/grafana/provisioning:ro
     networks:
     - obs
     healthcheck:
@@ -90,7 +90,7 @@ services:
     - --web.external-url=${PROMETHEUS_EXTERNAL_URL:-http://127.0.0.1/prometheus/}
     volumes:
     - prometheus_data:/prometheus
-    - ${STACK_ROOT:-.}/apps/grafana/rules:/etc/prometheus/rules:ro
+    - ${STACK_ROOT:-.}/apps/manager/grafana/rules:/etc/prometheus/rules:ro
     configs:
     - source: prometheus_yml
       target: /etc/prometheus/prometheus.yml
@@ -139,8 +139,8 @@ volumes:
   prometheus_data: null
 configs:
   alloy_config:
-    file: ${STACK_ROOT:-.}/apps/grafana/config.alloy
+    file: ${STACK_ROOT:-.}/apps/manager/grafana/config.alloy
   loki_config:
-    file: ${STACK_ROOT:-.}/apps/grafana/loki-config.yaml
+    file: ${STACK_ROOT:-.}/apps/manager/grafana/loki-config.yaml
   prometheus_yml:
-    file: ${STACK_ROOT:-.}/apps/grafana/prometheus.swarm.yml
+    file: ${STACK_ROOT:-.}/apps/manager/grafana/prometheus.swarm.yml

@@ -11,7 +11,7 @@ obs-stack migrated from Docker Compose to Docker Swarm as the sole deployment mo
 - Removed `compose.yaml` and legacy deploy overlays.
 - All services now have `deploy.resources.limits` (CPU + memory).
 - Stateful and manager-pinned services (Postgres, WAL-G, Grafana, Loki, Prometheus, Redis, Nginx) use `node.role == manager`.
-- Redash and every service under `apps/redash` are pinned to `node.role == worker`. Redash is the only auxiliary service and runs on a separate machine (worker) from the manager runtime.
+- Redash and every service under `apps/worker/redash` are pinned to `node.role == worker`. Redash is the only auxiliary service and runs on a separate machine (worker) from the manager runtime.
 - Services without a placement constraint can run on any node: CloudBeaver and RedisInsight. CloudBeaver and RedisInsight keep local data volumes, so their data is node-local; use manager placement or external storage if cross-node persistence is required.
 - Alloy and node-exporter run in `mode: global` on every node.
 - Nginx uses Swarm DNS resolution for upstream load balancing.

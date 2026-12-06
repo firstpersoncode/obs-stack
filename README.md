@@ -48,8 +48,8 @@ Notes:
 
 ## Grafana Postgres backend
 
-- Grafana uses `GF_DATABASE_TYPE=postgres` (configured in `apps/grafana/dev/stack.yml` and `apps/grafana/prod/stack.yml`) with DB `grafana` and role `grafana`.
-- On a fresh Postgres volume, `apps/database/init-appdb.sh` creates the `grafana` DB/role idempotently (password from `GRAFANA_DB_PASSWORD`).
+- Grafana uses `GF_DATABASE_TYPE=postgres` (configured in `apps/manager/grafana/dev/stack.yml` and `apps/manager/grafana/prod/stack.yml`) with DB `grafana` and role `grafana`.
+- On a fresh Postgres volume, `apps/manager/database/init-appdb.sh` creates the `grafana` DB/role idempotently (password from `GRAFANA_DB_PASSWORD`).
 - Grafana metadata lives in the same Postgres instance as Redash metadata (`postgres`), so Postgres backups (WAL-G) cover both automatically.
 
 ```bash
@@ -145,14 +145,14 @@ Prod profile: TLS gateway 80/443 only, basic auth (defense-in-depth), internal s
 
 - `infra/stack.dev.yml` — dev Swarm base (shared networks; per-app stacks add volumes/configs)
 - `infra/stack.prod.yml` — prod Swarm base (shared networks; per-app stacks add volumes/configs)
-- `apps/<app>/{dev,prod}/stack.yml` — per-app-bundle Swarm stack definition (one bundle can contain several services)
-- `apps/` — all service configuration files, organized by app bundle
-- `apps/portal/` — static portal (`index.html`, `services.json`)
+- `apps/{manager,worker}/<app>/{dev,prod}/stack.yml` — per-app-bundle Swarm stack definition (one bundle can contain several services)
+- `apps/manager/`, `apps/worker/` — app bundles by role: manager-runtime apps and worker-only apps
+- `apps/manager/portal/` — static portal (`index.html`, `services.json`)
 - `infra/terraform/` — unified Terraform (dev/prod) + provider modules (libvirt/hetzner/aws/azure/digitalocean)
 - `infra/cloud-init/` — identical manager/worker cloud-init templates
 - `Makefile` — `ENV=dev|prod` entrypoint
 
-Note: the deployable Swarm artifact is the rendered merge of `infra/stack.<env>.yml` + `apps/*/<env>/{stack.yml,config.yml}` (see `make config` / validate workflow). No separate monolithic committed stack file is kept, to avoid drift from the per-app source of truth.
+Note: the deployable Swarm artifact is the rendered merge of `infra/stack.<env>.yml` + `apps/{manager,worker}/*/<env>/{stack.yml,config.yml}` (see `make config` / validate workflow). No separate monolithic committed stack file is kept, to avoid drift from the per-app source of truth.
 
 ### Bundled apps
 
@@ -201,8 +201,8 @@ Notes:
 
 ## Ops notes
 
-- CloudBeaver: `http://127.0.0.1/cloudbeaver/` (first-run admin setup). Config in `apps/database/`.
+- CloudBeaver: `http://127.0.0.1/cloudbeaver/` (first-run admin setup). Config in `apps/manager/database/`.
 - RedisInsight: `http://127.0.0.1/redisinsight/` (browser Redis UI). On first launch add the local Redis connection manually in the UI: host `redis`, port `6379` (no auth/TLS in this stack). Data persists in the `redisinsight_data` Docker volume.
-- Redash datasource provisioning: `apps/redash/provision-redash-datasource.sh` (see script/env vars).
+- Redash datasource provisioning: `apps/worker/redash/provision-redash-datasource.sh` (see script/env vars).
 - DBHub/Redash/Grafana MCP are local Hermes integrations (`~/.hermes/config.yaml`); do not put secrets in git.
-- WAL-G backup monitoring (obs-stack DB backups): `apps/database/walg_backup_metrics.py` writes `obs_backup_*` metrics to the node_exporter textfile directory; when running on the host, use `--output ./data/walg-backup/walg_backup.prom` (or set `WALG_PROM_OUTPUT`). Prometheus rules: `apps/grafana/rules/walg-backup.rules.yml`. Grafana dashboard is provisioned from `apps/grafana/provisioning/dashboards/` (auto-load on startup). Default target is local; opt-in to software-house-controlled S3/R2 is env-only (`WALG_S3_PREFIX` + credentials) and metrics label can be set via `WALG_BACKUP_TARGET` (no code change). Runbook: `docs/backup-monitoring.md`.
+- WAL-G backup monitoring (obs-stack DB backups): `apps/manager/database/walg_backup_metrics.py` writes `obs_backup_*` metrics to the node_exporter textfile directory; when running on the host, use `--output ./data/walg-backup/walg_backup.prom` (or set `WALG_PROM_OUTPUT`). Prometheus rules: `apps/manager/grafana/rules/walg-backup.rules.yml`. Grafana dashboard is provisioned from `apps/manager/grafana/provisioning/dashboards/` (auto-load on startup). Default target is local; opt-in to software-house-controlled S3/R2 is env-only (`WALG_S3_PREFIX` + credentials) and metrics label can be set via `WALG_BACKUP_TARGET` (no code change). Runbook: `docs/backup-monitoring.md`.
