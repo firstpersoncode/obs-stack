@@ -25,3 +25,9 @@ __pycache__/
 *.py[cod]
 .terraform/
 .terraform.lock.hcl
+
+# Local lab harness state (contains generated secrets)
+.lab/
+
+# Keep the lab evidence logs in the repo (the global *.log rule would ignore them).
+!docs/lab/evidence/*.log

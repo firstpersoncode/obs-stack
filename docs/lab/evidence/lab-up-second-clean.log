@@ -1,0 +1,52 @@
+[1;34m[lab][0m E1 lab up: stack=obs-lab env=dev worker=obs-worker backend=orbstack
+[1;32m[ ok ][0m wrote lab env: .lab/obs-lab.env (mode 600, synthetic secrets)
+[1;34m[lab][0m manager advertise address: 192.168.139.3
+[1;34m[lab][0m running preflight (fails before deploy)
+
+== E1 preflight: stack=obs-lab env=dev worker=obs-worker ==
+
+== repository and tools ==
+[1;32m[ ok ][0m tool docker
+[1;32m[ ok ][0m tool curl
+[1;32m[ ok ][0m repo /Users/nassermaronie/Projects/obs-stack branch=feat/e1-multi-node-lab sha=1423b85
+[1;32m[ ok ][0m working tree clean (LAB_ALLOW_DIRTY=1 override)
+
+== Docker engine parity (pinned: 29.4.0) ==
+[1;32m[ ok ][0m manager Docker 29.4.0
+[1;32m[ ok ][0m worker Docker 29.7.2
+[1;33m[warn][0m Docker skew present (manager=29.4.0 worker=29.7.2, pinned=29.4.0); LAB_ALLOW_DOCKER_SKEW=1 allows a diagnostic deploy
+
+== Swarm manager and worker membership ==
+[1;32m[ ok ][0m manager Swarm active (control available: true)
+[1;32m[ ok ][0m manager advertise address: 192.168.139.3
+[1;32m[ ok ][0m worker obs-worker present (state=ready availability=Active engine=29.7.2)
+[1;33m[warn][0m manager node record Status.Addr=127.0.0.1 is loopback, but the worker's Swarm.NodeAddr=192.168.139.236 and cross-node checks pass; this looks like a stale manager display. Rejoin with --advertise-addr 192.168.139.236 to clear it (do not force-remove).
+
+== Swarm ports and cross-node reachability ==
+[1;32m[ ok ][0m worker IP: 192.168.139.236
+[1;32m[ ok ][0m worker -> manager 2377/tcp
+[1;32m[ ok ][0m manager -> worker 7946/tcp
+[1;32m[ ok ][0m manager -> worker 7946/udp (udp-open (no ICMP refusal))
+[1;32m[ ok ][0m manager -> worker 4789/udp (udp-open (no ICMP refusal))
+[1;33m[warn][0m manager -> worker 2377/tcp closed (normal for many worker configs; 7946/4789 are the data-plane ports)
+[1;32m[ ok ][0m ICMP worker -> manager works
+
+== image pull ==
+[1;32m[ ok ][0m manager can pull alpine (port check image)
+[1;32m[ ok ][0m manager can pull nginx:1.27-alpine
+[1;32m[ ok ][0m worker can pull nginx:1.27-alpine
+
+== stale state and resources ==
+[1;32m[ ok ][0m port 8080 is free on the manager
+[1;32m[ ok ][0m worker disk free: 43098MB
+[1;31m[fail][0m worker available memory: 2788MB (< 6144MB); the Redash 2+2+1 stack declares ~4.5GB of limits and needs the 6GB lab minimum with headroom
+         Remediation: use a worker with more RAM, or reduce Redash replicas only as an explicitly approved lab override (this changes stack semantics; do not do it silently).
+
+== canonical stack render ==
+[1;32m[ ok ][0m docker stack config renders obs-lab (dev)
+
+== preflight result ==
+[1;31mPREFLIGHT FAILED: 1 error(s), 3 warning(s).[0m
+No deploy was attempted. Fix the errors above, then run: make lab-up
+[1;31m[fail][0m preflight failed; no deploy was attempted. Fix the errors above or use LAB_ALLOW_DOCKER_SKEW=1 / LAB_SKIP_PREFLIGHT=1 only for a labelled diagnostic run.
+make: *** [lab-up] Error 1
